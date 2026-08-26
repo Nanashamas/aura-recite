@@ -1,0 +1,8 @@
+flask>=3.0.0
+google-genai>=0.1.0
+pillow>=10.0.0
+python-dotenv>=1.0.0
+num2words>=0.5.13
+contractions>=0.1.73
+jellyfish>=1.0.0
+roman>=3.3
