@@ -4,6 +4,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import AudioRecorder from "@/components/AudioRecorder";
 import GradingCanvas from "@/components/GradingCanvas";
+import PracticeArena from "@/components/practice/PracticeArena";
 import useVerifyRecitation from "@/hooks/useVerifyRecitation";
 import useExtractDocument from "@/hooks/useExtractDocument";
 
@@ -660,7 +661,7 @@ export default function Home() {
   const isAssistantLocked = !!inputLanguageError || !referenceText.trim();
   const shouldHideText = isLiveActive || isBatchRecording;
   const hasEvaluation = !!derivedEvaluationResult || isLoading || !!error;
-  const isWelcomeState = !hasEvaluation && !isLiveActive;
+  const isWelcomeState = !hasEvaluation && !isLiveActive && experienceMode !== "practice";
 
   return (
     <div
@@ -719,8 +720,8 @@ export default function Home() {
                 setExperienceMode("batch");
                 if (isLiveActive) handleToggleLiveAssistant();
               }}
-              className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 ${experienceMode === "batch"
-                  ? "bg-[#FEC545] text-black shadow-sm"
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 ${experienceMode === "batch"
+                  ? "bg-[#FEC545] text-black shadow-sm font-bold"
                   : isDarkMode
                     ? "text-[#FEC545] hover:text-slate-300"
                     : "text-[#FEC545] hover:text-black"
@@ -731,8 +732,8 @@ export default function Home() {
             <button
               id="mode-live-btn"
               onClick={() => setExperienceMode("live")}
-              className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center gap-1.5 ${experienceMode === "live"
-                  ? "bg-[#FEC545] text-black shadow-sm"
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center gap-1.5 ${experienceMode === "live"
+                  ? "bg-[#FEC545] text-black shadow-sm font-bold"
                   : isDarkMode
                     ? "text-[#FEC545] hover:text-slate-300"
                     : "text-[#FEC545] hover:text-black"
@@ -742,6 +743,22 @@ export default function Home() {
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping flex-shrink-0" />
               )}
               Live
+            </button>
+            <button
+              id="mode-practice-btn"
+              onClick={() => {
+                setExperienceMode("practice");
+                if (isLiveActive) handleToggleLiveAssistant();
+              }}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center gap-1.5 ${experienceMode === "practice"
+                  ? "bg-[#FEC545] text-black shadow-sm font-bold"
+                  : isDarkMode
+                    ? "text-[#FEC545] hover:text-slate-300"
+                    : "text-[#FEC545] hover:text-black"
+                }`}
+            >
+             
+              <span>Practice & Quiz</span>
             </button>
           </div>
 
@@ -792,8 +809,16 @@ export default function Home() {
       {/* ── MAIN CONTENT ────────────────────────────────────────── */}
       <main className="relative z-10 flex-1 flex flex-col items-center justify-between px-4 py-6 min-h-0">
         <div className="w-full max-w-2xl flex-1 flex flex-col justify-between gap-6">
-          {/* ══ TOP SECTION: EVALUATION / WELCOME ══════════════════ */}
-          <div className="flex-1 flex flex-col items-center justify-center w-full">
+          {experienceMode === "practice" ? (
+            <PracticeArena
+              referenceText={referenceText}
+              setReferenceText={setReferenceText}
+              isDarkMode={isDarkMode}
+            />
+          ) : (
+            <>
+              {/* ══ TOP SECTION: EVALUATION / WELCOME ══════════════════ */}
+              <div className="flex-1 flex flex-col items-center justify-center w-full">
             {/* WELCOME STATE */}
             {isWelcomeState && (
               <div
@@ -893,6 +918,28 @@ export default function Home() {
                     </span>
                   ))}
                 </div>
+
+                {/* Practice & Quiz Arena Direct CTA */}
+                <button
+                  id="welcome-launch-practice-btn"
+                  onClick={() => setExperienceMode("practice")}
+                  className={`mt-6 w-full max-w-md py-3 px-5 rounded-2xl font-bold text-xs transition-all flex items-center justify-between border shadow-lg transform hover:-translate-y-0.5 active:translate-y-0 active:scale-98 cursor-pointer ${
+                    isDarkMode
+                      ? "bg-gradient-to-r from-[#FEC545]/20 via-[#FEC545]/10 to-amber-500/5 border-[#FEC545]/40 text-[#FEC545] hover:border-[#FEC545] hover:shadow-[0_0_25px_rgba(254,197,69,0.2)]"
+                      : "bg-[#FEC545]/20 border-[#FEC545]/60 text-black hover:bg-[#FEC545]/30"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    
+                    <div className="text-left">
+                      <div className="font-extrabold text-xs">Practice & Quiz Arena</div>
+                      <div className="text-[10px] opacity-75 font-normal">Word Bank Assembly & 3-Step Disappearing Recitation</div>
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide bg-[#FEC545] text-black shadow-xs">
+                    Try Now →
+                  </span>
+                </button>
               </div>
             )}
 
@@ -1207,7 +1254,7 @@ export default function Home() {
                           : "cursor-pointer"
                         }`}
                     >
-                      <span>✨</span>
+                      
                       <span>Smart AI</span>
                     </button>
                   </div>
@@ -1450,6 +1497,8 @@ export default function Home() {
                 : "Paste or upload reference text above, then engage the Live Assistant to start"}
             </p>
           </div>
+          </>
+          )}
         </div>
       </main>
 
