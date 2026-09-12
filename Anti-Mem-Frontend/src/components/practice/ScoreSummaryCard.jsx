@@ -122,7 +122,7 @@ function getTierInfo(score) {
 
 export default function ScoreSummaryCard({
   result,
-  isDarkMode = true,
+  isDarkMode = false,
   onRetry,
   onNextPassage,
   onSwitchMode,

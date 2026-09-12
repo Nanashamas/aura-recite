@@ -9,6 +9,8 @@ from dotenv import load_dotenv
 # Load environment variables from .env file
 load_dotenv()
 
+
+
 app = Flask(__name__)
 
 # Allowed image extensions
@@ -66,9 +68,9 @@ def extract_text():
             "- Return ONLY the raw extracted text. Do not add conversational prefixes, markdown code blocks, or meta notes."
         )
 
-        # Call Gemini 2.5 Flash via official SDK
+        # Call Gemini 3.5 Flash via official SDK
         response = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=[image, system_instruction],
             config=types.GenerateContentConfig(
                 temperature=0.0  # Force deterministic extraction and prevent hallucinations

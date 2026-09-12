@@ -8,9 +8,10 @@ import tempfile
 import asyncio
 from contextlib import asynccontextmanager
 from typing import Optional, Set, List, Dict, Any, Tuple, Literal
-
+from dotenv import load_dotenv
 from fastapi import (
     FastAPI, 
+    Request,
     UploadFile, 
     File, 
     Form, 
@@ -24,6 +25,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, ValidationError
 from faster_whisper import WhisperModel
 from gtts import gTTS
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
+from starlette.concurrency import run_in_threadpool
+
 
 # Engine imports
 from engine import (
@@ -40,6 +46,7 @@ from extractor import (
     MAX_IMAGE_BYTES,
     MAX_COMBINED_IMAGES_BYTES,
 )
+load_dotenv()
 from semantic_evaluator import (
     SemanticEvalResult,
     get_evaluator,
@@ -54,8 +61,9 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 )
 logger = logging.getLogger("recite-backend")
+limiter = Limiter(key_func=get_remote_address)
 
-ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+# ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
 WHISPER_MODEL_SIZE = os.getenv("WHISPER_MODEL_SIZE", "base.en")
 WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "cpu")
 WHISPER_COMPUTE_TYPE = os.getenv("WHISPER_COMPUTE_TYPE", "int8")
@@ -85,14 +93,25 @@ async def lifespan(app: FastAPI):
     whisper_model = None
 
 
+
 app = FastAPI(title="Recite Real-Time AI API", lifespan=lifespan)
+
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# 1. Read origins from the environment, falling back to localhost for dev
+raw_origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000")
+
+# 2. Split comma-separated values and strip whitespace/trailing slashes
+origins = [origin.strip().rstrip("/") for origin in raw_origins.split(",") if origin.strip()]
 
 # CORS Policy Configuration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,
+    allow_origins=origins,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -444,7 +463,9 @@ async def live_recitation_websocket(websocket: WebSocket, token: Optional[str] =
         "and 'smart' (deep conceptual LLM evaluation via Qwen2.5-3B / Ollama)."
     ),
 )
+@limiter.limit("10/minute")
 async def verify_recitation_endpoint(
+    request: Request,
     reference_text: str = Form(...),
     mode: Literal["strict", "semantic", "smart"] = Form("strict"),
     file: UploadFile = File(...)
@@ -501,14 +522,18 @@ async def verify_recitation_endpoint(
                 transcript=raw_transcription,
                 max_concepts=12,
             )
+        except ValueError as exc:
+            logger.error("Configuration error in semantic evaluator: %s", exc)
+            raise HTTPException(status_code=500, detail=str(exc))
         except RuntimeError as exc:
             detail = str(exc)
+            logger.error("Smart mode evaluation failed: %s", detail)
             if "Cannot connect" in detail:
                 raise HTTPException(
                     status_code=503,
                     detail=(
-                        "Smart mode requires Ollama to be running locally. "
-                        "Run setup_ollama.ps1 then 'ollama serve', or use 'strict'/'semantic' mode instead."
+                        f"Evaluator provider '{evaluator.provider_name}' is unreachable. "
+                        "Please verify your API key or local service."
                     ),
                 )
             raise HTTPException(status_code=500, detail=detail)
@@ -529,6 +554,8 @@ async def verify_recitation_endpoint(
             "missing_concepts": smart_result.missing_concepts,
             "unexpected_insights": smart_result.unexpected_insights,
             "eval_latency_ms": smart_result.eval_latency_ms,
+            "model_used": smart_result.model_used,
+            "provider_used": smart_result.provider_used,
         }
 
     except HTTPException:
@@ -545,7 +572,9 @@ async def verify_recitation_endpoint(
 # HTTP DOCUMENT REFERENCE TEXT EXTRACTION ENDPOINT ($0 LOCAL OCR / PDF / DOCX / TXT / MD)
 # -------------------------------------------------------------------------
 @app.post("/extract-reference-text/")
+@limiter.limit("5/minute")
 async def extract_reference_text_endpoint(
+    request: Request,
     file: UploadFile = File(...)
 ):
     if not file.filename:
@@ -588,11 +617,13 @@ async def extract_reference_text_endpoint(
         raise HTTPException(status_code=400, detail=str(ve))
     except Exception as e:
         logger.error(f"Document text extraction failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Failed to extract document text: {str(e)}")
+        raise HTTPException(status_code=500, detail="An error occurred while processing the document. Please try again.")
 
 
 @app.post("/extract-multi-images/")
+@limiter.limit("5/minute")
 async def extract_multi_images_endpoint(
+    request: Request,
     files: List[UploadFile] = File(...)
 ):
     """
@@ -652,7 +683,7 @@ async def extract_multi_images_endpoint(
 
 
 # -------------------------------------------------------------------------
-# SEMANTIC EVALUATION ENDPOINTS (Local Qwen2.5 via Ollama)
+# SEMANTIC EVALUATION ENDPOINTS (Multi-Provider Cloud/Local Architecture)
 # -------------------------------------------------------------------------
 
 class SemanticEvalRequest(BaseModel):
@@ -673,17 +704,21 @@ class SemanticEvalRequest(BaseModel):
         le=20,
         description="Maximum number of concepts to extract from the reference text",
     )
+    provider: Optional[str] = Field(
+        default=None,
+        description="Optional provider override ('gemini', 'ollama', 'mock')",
+    )
 
 
 @app.post(
     "/evaluate-semantic/",
     response_model=SemanticEvalResult,
-    summary="Semantic Recitation Evaluation (Local LLM)",
+    summary="Semantic Recitation Evaluation (Production-Grade Multi-Provider)",
     description=(
         "Grades a student's oral recitation transcript against reference concepts "
-        "using a locally-running Qwen2.5-3B model via Ollama. "
+        "using a cloud LLM (Google Gemini 2.5 Flash by default) with local Ollama fallback support. "
         "Evaluates conceptual understanding, not verbatim matching. "
-        "Requires Ollama to be running — see GET /semantic-health/ to verify."
+        "See GET /semantic-health/ for provider status."
     ),
     tags=["Semantic Evaluation"],
 )
@@ -692,12 +727,12 @@ async def evaluate_semantic_endpoint(payload: SemanticEvalRequest):
     POST /evaluate-semantic/
 
     Evaluates the student's recitation transcript against the reference text
-    using Qwen2.5-3B running locally via Ollama.
+    using Google Gemini 2.5 Flash (or configured provider).
 
     Returns a structured SemanticEvalResult with per-concept breakdown,
-    overall score (0–100), grade label, and actionable feedback.
+    calibrated overall score (0–100), grade label, and actionable feedback.
     """
-    evaluator = get_evaluator()
+    evaluator = get_evaluator(payload.provider)
     try:
         result = await evaluator.evaluate(
             reference_text=payload.reference_text,
@@ -705,17 +740,16 @@ async def evaluate_semantic_endpoint(payload: SemanticEvalRequest):
             max_concepts=payload.max_concepts,
         )
         return result
+    except ValueError as exc:
+        logger.error("Semantic evaluation configuration error: %s", exc)
+        raise HTTPException(status_code=400, detail=str(exc))
     except RuntimeError as exc:
         logger.error("Semantic evaluation runtime error: %s", exc)
         detail = str(exc)
-        if "Cannot connect" in detail or "not running" in detail.lower():
+        if "Cannot connect" in detail or "not reachable" in detail.lower():
             raise HTTPException(
                 status_code=503,
-                detail=(
-                    "Ollama is not reachable. Start Ollama with 'ollama serve', "
-                    "then ensure the model is pulled: 'ollama pull qwen2.5:3b'. "
-                    "See GET /semantic-health/ for diagnostics."
-                ),
+                detail=f"Evaluator provider '{evaluator.provider_name}' is unreachable: {detail}",
             )
         raise HTTPException(status_code=500, detail=detail)
     except Exception as exc:
@@ -729,18 +763,17 @@ async def evaluate_semantic_endpoint(payload: SemanticEvalRequest):
 @app.get(
     "/semantic-health/",
     summary="Semantic Evaluator Health Check",
-    description="Verifies that Ollama is running and the Qwen2.5-3B model is available.",
+    description="Verifies the active evaluation provider (Google Gemini or Ollama) status and connectivity.",
     tags=["Semantic Evaluation"],
 )
-async def semantic_health_endpoint():
+async def semantic_health_endpoint(provider: Optional[str] = Query(None)):
     """
     GET /semantic-health/
 
-    Pings the Ollama server and checks model availability.
-    Returns status 'ok', 'model_not_found', or 'error' with diagnostic details.
-    Does NOT run inference — fast health probe only.
+    Probes the active evaluator provider (or specified query parameter).
+    Returns status 'ok' or 'error' with latency and model metadata.
     """
-    evaluator = get_evaluator()
+    evaluator = get_evaluator(provider)
     result = await evaluator.ping()
     status_code = 200 if result.get("status") == "ok" else 503
     from fastapi.responses import JSONResponse

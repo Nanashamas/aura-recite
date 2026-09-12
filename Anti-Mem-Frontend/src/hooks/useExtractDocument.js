@@ -3,16 +3,57 @@
 import { useState } from "react";
 import axios from "axios";
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
 export default function useExtractDocument() {
   const [isExtracting, setIsExtracting] = useState(false);
   const [extractError, setExtractError] = useState(null);
   const [extractedMeta, setExtractedMeta] = useState(null);
 
+  const allowedExtensions = [".pdf", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff"];
+
+  const validateFile = (file) => {
+    const fileNameLower = file.name.toLowerCase();
+    const isAllowed =
+      allowedExtensions.some((ext) => fileNameLower.endsWith(ext)) ||
+      file.type.startsWith("image/") ||
+      file.type === "application/pdf";
+
+    if (!isAllowed) {
+      return "Unsupported file type. Please upload a PDF or an Image (.png, .jpg, .jpeg, .webp).";
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      return `"${file.name}" exceeds the 10MB limit.`;
+    }
+
+    return null;
+  };
+
   /**
-   * Uploads a single document (PDF, Word .docx, .txt, .md, or Image .png, .jpg, .heic, .webp)
-   * to the backend for text extraction.
-   * @param {File} file
-   * @returns {Promise<string|null>} The extracted text or null on failure
+   * Helper to handle specific HTTP status codes returned by the API
+   */
+  const handleHttpStatusErrors = (response, fallback400Msg) => {
+    if (response.status === 429) {
+      setExtractError("You're moving fast! Please wait a minute before uploading another document.");
+      return true;
+    }
+
+    if (response.status === 413) {
+      setExtractError("File is too large. Please upload a file smaller than 10MB.");
+      return true;
+    }
+
+    if (response.status === 400) {
+      setExtractError(response.data?.detail || fallback400Msg);
+      return true;
+    }
+
+    return false;
+  };
+
+  /**
+   * Uploads a single PDF or Image to the backend.
    */
   const extractDocument = async (file) => {
     if (!file) return null;
@@ -21,34 +62,9 @@ export default function useExtractDocument() {
     setExtractError(null);
     setExtractedMeta(null);
 
-    const fileNameLower = file.name.toLowerCase();
-    const isDoc = fileNameLower.endsWith(".docx") || fileNameLower.endsWith(".txt") || fileNameLower.endsWith(".md");
-    const isPdf = fileNameLower.endsWith(".pdf") || file.type === "application/pdf";
-    const isImg =
-      fileNameLower.endsWith(".png") ||
-      fileNameLower.endsWith(".jpg") ||
-      fileNameLower.endsWith(".jpeg") ||
-      fileNameLower.endsWith(".webp") ||
-      fileNameLower.endsWith(".heic") ||
-      fileNameLower.endsWith(".heif") ||
-      fileNameLower.endsWith(".bmp") ||
-      fileNameLower.endsWith(".tiff") ||
-      file.type.startsWith("image/");
-
-    if (!isDoc && !isPdf && !isImg) {
-      setExtractError(
-        "Unsupported file format. Please upload a PDF (max 2 pages), Word document (.docx), Text/Markdown (.txt, .md), or Image (.jpg, .png, .heic, .webp)."
-      );
-      setIsExtracting(false);
-      return null;
-    }
-
-    // Enforce size limits: 5MB for Word/Txt/MD, 10MB for PDF/Image
-    const maxSize = isDoc ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
-    if (file.size > maxSize) {
-      setExtractError(
-        `File exceeds the ${isDoc ? "5 MB" : "10 MB"} limit for this format.`
-      );
+    const validationError = validateFile(file);
+    if (validationError) {
+      setExtractError(validationError);
       setIsExtracting(false);
       return null;
     }
@@ -58,16 +74,12 @@ export default function useExtractDocument() {
 
     try {
       const response = await axios.post(
-        "http://localhost:8000/extract-reference-text/",
+        `${API_BASE_URL}/extract-reference-text/`,
         formData,
-        {
-          validateStatus: (status) => status < 500,
-        }
+        { validateStatus: (status) => status < 500 }
       );
 
-      if (response.status === 400) {
-        const message = response.data?.detail || "No readable text found in document.";
-        setExtractError(message);
+      if (handleHttpStatusErrors(response, "No readable text found in the document.")) {
         return null;
       }
 
@@ -77,19 +89,22 @@ export default function useExtractDocument() {
           filename: data.filename,
           wordCount: data.word_count,
           pagesProcessed: data.pages_processed,
-          type: "single",
         });
         return data.extracted_text;
       } else {
-        setExtractError("No readable text could be extracted from this document.");
+        setExtractError("No text content could be extracted from this document.");
         return null;
       }
     } catch (err) {
-      const message =
-        err.response?.data?.detail ||
-        err.message ||
-        "Failed to extract text from document. Ensure backend is running.";
-      setExtractError(message);
+      if (err.response?.status === 429) {
+        setExtractError("You're moving fast! Please wait a minute before uploading another document.");
+      } else {
+        setExtractError(
+          err.response?.data?.detail ||
+          err.message ||
+          "Failed to extract text. Please ensure the backend is running."
+        );
+      }
       return null;
     } finally {
       setIsExtracting(false);
@@ -97,56 +112,22 @@ export default function useExtractDocument() {
   };
 
   /**
-   * Uploads up to 2 ordered images (e.g. [Page 1, Page 2]) for ordered OCR extraction.
-   * Concatenates output: Text_Page1 + "\n\n" + Text_Page2 with unified 1,500-word soft cap.
-   * @param {Array<File>} files
-   * @returns {Promise<string|null>}
+   * Uploads multiple consecutive images (ordered pages) to the backend.
    */
   const extractMultiImages = async (files) => {
     if (!files || files.length === 0) return null;
-
-    if (files.length > 2) {
-      setExtractError("A maximum of 2 images can be uploaded simultaneously.");
-      return null;
-    }
 
     setIsExtracting(true);
     setExtractError(null);
     setExtractedMeta(null);
 
-    let totalSize = 0;
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const fn = file.name.toLowerCase();
-      const isImg =
-        fn.endsWith(".png") ||
-        fn.endsWith(".jpg") ||
-        fn.endsWith(".jpeg") ||
-        fn.endsWith(".webp") ||
-        fn.endsWith(".heic") ||
-        fn.endsWith(".heif") ||
-        fn.endsWith(".bmp") ||
-        fn.endsWith(".tiff") ||
-        file.type.startsWith("image/");
-
-      if (!isImg) {
-        setExtractError(`Page ${i + 1} (${file.name}) is not a supported image format (.jpg, .png, .heic, .webp).`);
+    for (const file of files) {
+      const errorMsg = validateFile(file);
+      if (errorMsg) {
+        setExtractError(errorMsg);
         setIsExtracting(false);
         return null;
       }
-
-      if (file.size > 10 * 1024 * 1024) {
-        setExtractError(`Page ${i + 1} (${file.name}) exceeds the 10 MB per-image limit.`);
-        setIsExtracting(false);
-        return null;
-      }
-      totalSize += file.size;
-    }
-
-    if (totalSize > 20 * 1024 * 1024) {
-      setExtractError("Combined image size exceeds the 20 MB total limit.");
-      setIsExtracting(false);
-      return null;
     }
 
     const formData = new FormData();
@@ -156,39 +137,39 @@ export default function useExtractDocument() {
 
     try {
       const response = await axios.post(
-        "http://localhost:8000/extract-multi-images/",
+        `${API_BASE_URL}/extract-multi-images/`,
         formData,
-        {
-          validateStatus: (status) => status < 500,
-        }
+        { validateStatus: (status) => status < 500 }
       );
 
-      if (response.status === 400) {
-        const message = response.data?.detail || "No readable text found across uploaded images.";
-        setExtractError(message);
+      if (handleHttpStatusErrors(response, "No readable text found in the images.")) {
         return null;
       }
 
       const data = response.data;
-      if (data && data.extracted_text) {
+      const extracted = data.extracted_text || data.text;
+
+      if (extracted) {
         setExtractedMeta({
-          filename: data.filename,
-          filenames: data.filenames,
-          wordCount: data.word_count,
-          pagesProcessed: data.pages_processed,
-          type: "multi-image",
+          filename: `${files.length} pages combined`,
+          wordCount: data.word_count || extracted.trim().split(/\s+/).length,
+          pagesProcessed: files.length,
         });
-        return data.extracted_text;
+        return extracted;
       } else {
-        setExtractError("No text could be extracted from the uploaded images.");
+        setExtractError("No text content could be extracted from these images.");
         return null;
       }
     } catch (err) {
-      const message =
-        err.response?.data?.detail ||
-        err.message ||
-        "Failed to extract text from images. Ensure backend is running.";
-      setExtractError(message);
+      if (err.response?.status === 429) {
+        setExtractError("You're moving fast! Please wait a minute before uploading another document.");
+      } else {
+        setExtractError(
+          err.response?.data?.detail ||
+          err.message ||
+          "Failed to extract text from images. Please ensure the backend is running."
+        );
+      }
       return null;
     } finally {
       setIsExtracting(false);

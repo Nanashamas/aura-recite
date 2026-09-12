@@ -1,12 +1,12 @@
 # Anti-Mem
 
-> An AI-powered semantic memory evaluation system with a modern Next.js frontend and Python backend.
+> An AI-powered semantic memory evaluation system with a modern Next.js frontend and high-performance Python backend.
 
 ## Project Structure
 
 ```
 anti-mem/
-├── Anti-Mem-Backend/   # Python API — semantic evaluation engine
+├── Anti-Mem-Backend/   # Python API — multi-provider semantic recitation engine
 └── Anti-Mem-Frontend/  # Next.js web interface
 ```
 
@@ -14,9 +14,14 @@ anti-mem/
 
 ## 🚀 Backend Setup (`Anti-Mem-Backend`)
 
+### Architecture: Multi-Provider Cloud LLM Engine
+- **Primary / Default Provider:** Google Gemini API (`gemini-2.5-flash`) for ultra-low latency (<1.5s), near $0 cost, and high-accuracy semantic evaluation.
+- **Secondary Provider:** Local Ollama (`qwen2.5:3b`) for offline/self-hosted privacy environments.
+- **Mock Provider:** Deterministic in-memory evaluator for automated CI/CD and offline tests.
+
 ### Prerequisites
 - Python 3.10+
-- [Ollama](https://ollama.com/) (for local LLM inference with Qwen2.5)
+- Google Gemini API Key (free from [Google AI Studio](https://aistudio.google.com/))
 
 ### Installation
 
@@ -39,30 +44,25 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-| Variable | Description |
-|---|---|
-| `GEMINI_API_KEY` | Your Google Gemini API key |
-| `OLLAMA_HOST` | Ollama server URL (default: `http://localhost:11434`) |
-| `OLLAMA_MODEL` | Qwen2.5 model tag (`qwen2.5:1.5b` or `qwen2.5:3b`) |
-| `OLLAMA_TIMEOUT_S` | LLM inference timeout in seconds |
-
-### Pull the local model
-
-```powershell
-# Windows — run the setup script
-.\setup_ollama.ps1
-```
+| Variable | Description | Default |
+|---|---|---|
+| `RECITATION_EVAL_PROVIDER` | Active LLM evaluator provider (`gemini`, `ollama`, `mock`) | `gemini` |
+| `GEMINI_API_KEY` | Google Gemini API Key | Required for Gemini |
+| `GEMINI_MODEL` | Gemini model tag | `gemini-2.5-flash` |
+| `GEMINI_TEMPERATURE` | Sampling temperature for deterministic grading | `0.1` |
+| `OLLAMA_HOST` | Ollama server URL (for local fallback) | `http://localhost:11434` |
+| `OLLAMA_MODEL` | Ollama model tag | `qwen2.5:3b` |
 
 ### Run the backend
 
 ```bash
-python app.py
+python main.py
 ```
 
 ### Run tests
 
 ```bash
-pytest
+pytest test_semantic_eval.py -v
 ```
 
 ---
@@ -92,8 +92,8 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 ## 🔐 Security
 
 - **Never commit `.env` files.** Use `.env.example` as a template.
-- All secrets are excluded via `.gitignore`.
-- The Gemini API key and any tokens must be stored locally only.
+- All secrets and API keys are excluded via `.gitignore`.
+- API keys are handled securely server-side and never exposed to the client.
 
 ---
 

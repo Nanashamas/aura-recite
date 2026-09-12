@@ -21,7 +21,7 @@ import { playTapSound } from "@/lib/soundFx";
 export default function PracticeArena({
   referenceText = "",
   setReferenceText,
-  isDarkMode = true,
+  isDarkMode = false,
 }) {
   // Practice modes: "read-and-tap" | "progressive-recite" | "mcq-smart-checks"
   const [activePracticeMode, setActivePracticeMode] = useState("read-and-tap");

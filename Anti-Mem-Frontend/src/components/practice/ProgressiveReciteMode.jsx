@@ -51,7 +51,7 @@ const MOTIVATIONAL_TOASTS = [
 
 export default function ProgressiveReciteMode({
   passage,
-  isDarkMode = true,
+  isDarkMode = false,
   onComplete,
 }) {
   const [currentRoundIndex, setCurrentRoundIndex] = useState(0); // 0 = R1, 1 = R2, 2 = R3

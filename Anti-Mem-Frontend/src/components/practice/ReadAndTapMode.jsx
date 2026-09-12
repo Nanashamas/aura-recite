@@ -24,7 +24,7 @@ const MOTIVATIONAL_QUOTES = [
 
 export default function ReadAndTapMode({
   passage,
-  isDarkMode = true,
+  isDarkMode = false,
   onComplete,
 }) {
   const [unitIndex, setUnitIndex] = useState(0);

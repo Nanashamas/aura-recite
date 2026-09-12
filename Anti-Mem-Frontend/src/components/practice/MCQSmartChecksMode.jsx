@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import {
   CircleCheck,
   CircleX,
+  AlertTriangle,
   AudioLines,
   VolumeX,
   ArrowRight,
@@ -702,7 +703,7 @@ function SpotAuthenticMCQ({ question, onAnswer, isDarkMode }) {
 // Main Component
 // ─────────────────────────────────────────────
 
-export default function MCQSmartChecksMode({ passage, isDarkMode = true, onComplete }) {
+export default function MCQSmartChecksMode({ passage, isDarkMode = false, onComplete }) {
   const [questionIndex, setQuestionIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [encouragement, setEncouragement] = useState("");

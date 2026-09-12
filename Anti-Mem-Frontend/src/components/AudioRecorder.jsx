@@ -3,12 +3,12 @@
 import React, { useState, useRef, useEffect } from "react";
 
 // تم إضافة onRecordingStart و onRecordingCancel كـ props جديدة هنا لربطها بالـ page.js
-export default function AudioRecorder({ 
-  onRecordingComplete, 
-  onRecordingStart, 
-  onRecordingCancel, 
-  isLoading, 
-  isDarkMode = true,
+export default function AudioRecorder({
+  onRecordingComplete,
+  onRecordingStart,
+  onRecordingCancel,
+  isLoading,
+  isDarkMode = false,
   disabled = false
 }) {
   // Recording states
@@ -26,7 +26,7 @@ export default function AudioRecorder({
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
-  const [totalDuration, setTotalDuration] = useState(0); 
+  const [totalDuration, setTotalDuration] = useState(0);
 
   // Core references
   const mediaRecorderRef = useRef(null);
@@ -157,7 +157,7 @@ export default function AudioRecorder({
 
   const resetSilenceCountdown = () => {
     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
-    
+
     silenceTimerRef.current = setTimeout(() => {
       setIsSilent((currentSilenceState) => {
         if (currentSilenceState) {
@@ -179,7 +179,7 @@ export default function AudioRecorder({
     setSilenceWarning("");
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ 
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
@@ -198,7 +198,7 @@ export default function AudioRecorder({
       mediaRecorderRef.current.start(250);
       setIsRecording(true);
       monitorAudioVolume(stream);
-      
+
       if (onRecordingStart) {
         onRecordingStart();
       }
@@ -221,7 +221,7 @@ export default function AudioRecorder({
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === "paused") {
       mediaRecorderRef.current.resume();
       setIsPaused(false);
-      
+
       if (mediaRecorderRef.current.stream) {
         monitorAudioVolume(mediaRecorderRef.current.stream);
       }
@@ -272,7 +272,7 @@ export default function AudioRecorder({
     setPlaybackSpeed(1);
     setSilenceWarning("");
     audioChunksRef.current = [];
-    
+
     // التعديل: إرسال تنبيه بإلغاء أو حذف التسجيل الحالي لفك قفل النص
     if (onRecordingCancel) {
       onRecordingCancel();
@@ -320,11 +320,10 @@ export default function AudioRecorder({
   };
 
   return (
-    <div className={`rounded-2xl p-6 transition-all duration-300 border flex flex-col justify-between h-auto w-full max-w-md mx-auto ${
-      isDarkMode 
-        ? "bg-[#121B2E]/60 border-slate-800/80 backdrop-blur-md text-slate-100 shadow-xl" 
+    <div className={`rounded-2xl p-6 transition-all duration-300 border flex flex-col justify-between h-auto w-full max-w-md mx-auto ${isDarkMode
+        ? "bg-[#121B2E]/60 border-slate-800/80 backdrop-blur-md text-slate-100 shadow-xl"
         : "bg-white border-slate-100 text-slate-900 shadow-sm"
-    } ${isLoading ? "opacity-40 pointer-events-none select-none" : ""}`}>
+      } ${isLoading ? "opacity-40 pointer-events-none select-none" : ""}`}>
       <h2 className="text-xs font-bold tracking-widest text-slate-400 uppercase mb-4">
         Acoustic Input Controller
       </h2>
@@ -342,14 +341,12 @@ export default function AudioRecorder({
       )}
 
       {/* TOP COUNTDOWN TIMER CONTAINER PANEL */}
-      <div className={`flex flex-col items-center justify-center py-6 rounded-xl mb-6 relative overflow-hidden border ${
-        isDarkMode 
-          ? "bg-slate-950/80 border-slate-800/50" 
+      <div className={`flex flex-col items-center justify-center py-6 rounded-xl mb-6 relative overflow-hidden border ${isDarkMode
+          ? "bg-slate-950/80 border-slate-800/50"
           : "bg-slate-50 border-slate-100/70"
-      }`}>
-        <span className={`text-4xl font-mono font-bold tracking-tight z-10 ${
-          isDarkMode ? "text-slate-100" : "text-slate-800"
         }`}>
+        <span className={`text-4xl font-mono font-bold tracking-tight z-10 ${isDarkMode ? "text-slate-100" : "text-slate-800"
+          }`}>
           {formatTime(isRecording ? recordingTime : currentTime || totalDuration)}
         </span>
         <span className="text-[11px] font-semibold text-slate-400 mt-2 tracking-medium z-10">
@@ -369,11 +366,10 @@ export default function AudioRecorder({
         {isRecording && !isPaused && (
           <div className="flex items-center gap-0.5 mt-3 h-4">
             {[...Array(9)].map((_, i) => (
-              <span 
-                key={i} 
-                className={`w-0.75 bg-emerald-500 rounded-full transition-all duration-150 ${
-                  isSilent ? "h-1 opacity-40" : "animate-pulse h-3"
-                }`}
+              <span
+                key={i}
+                className={`w-0.75 bg-emerald-500 rounded-full transition-all duration-150 ${isSilent ? "h-1 opacity-40" : "animate-pulse h-3"
+                  }`}
                 style={{
                   animationDelay: `${i * 120}ms`,
                   animationDuration: isSilent ? '0s' : '0.6s'
@@ -386,11 +382,10 @@ export default function AudioRecorder({
 
       {/* SILENCE DETECTED TOAST WARNING NOTIFICATION BAR */}
       {isRecording && silenceWarning && (
-        <div className={`border rounded-xl p-3 mb-6 flex items-start gap-2.5 animate-bounce ${
-          isDarkMode 
-            ? "bg-amber-950/20 border-amber-500/30 text-amber-300" 
+        <div className={`border rounded-xl p-3 mb-6 flex items-start gap-2.5 animate-bounce ${isDarkMode
+            ? "bg-amber-950/20 border-amber-500/30 text-amber-300"
             : "bg-amber-50 border-amber-200 text-amber-800"
-        }`}>
+          }`}>
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5">
             <path fillRule="evenodd" d="M9.401 3.003c1.155-2 4.043-2 5.197 0l7.355 12.748c1.154 2-.29 4.5-2.599 4.5H4.645c-2.309 0-3.752-2.5-2.598-4.5L9.4 3.003ZM12 8.25a.75.75 0 0 1 .75.75v3.75a.75.75 0 0 1-1.5 0V9a.75.75 0 0 1 .75-.75Zm0 8.25a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z" clipRule="evenodd" />
           </svg>
@@ -402,16 +397,14 @@ export default function AudioRecorder({
 
       {/* REVIEW CAPTURED AUDIO PREVIEW PLAYER BAR */}
       {audioUrl && (
-        <div className={`border rounded-xl p-4 mb-6 animate-fade-in ${
-          isDarkMode ? "bg-slate-950/40 border-slate-800/80" : "bg-slate-50 border-slate-200/60"
-        }`}>
+        <div className={`border rounded-xl p-4 mb-6 animate-fade-in ${isDarkMode ? "bg-slate-950/40 border-slate-800/80" : "bg-slate-50 border-slate-200/60"
+          }`}>
           <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">
             Review Captured Audio Preview
           </div>
-          
-          <div className={`flex items-center justify-between gap-3 p-2.5 rounded-lg border shadow-sm ${
-            isDarkMode ? "bg-[#0E1424] border-slate-800" : "bg-white border-slate-200"
-          }`}>
+
+          <div className={`flex items-center justify-between gap-3 p-2.5 rounded-lg border shadow-sm ${isDarkMode ? "bg-[#0E1424] border-slate-800" : "bg-white border-slate-200"
+            }`}>
             {/* Play/Pause Button */}
             <button
               type="button"
@@ -437,13 +430,11 @@ export default function AudioRecorder({
                 max={totalDuration || 100}
                 value={currentTime}
                 onChange={handleScrubChange}
-                className={`w-full h-1 rounded-lg appearance-none cursor-pointer accent-emerald-500 ${
-                  isDarkMode ? "bg-slate-800" : "bg-slate-200"
-                }`}
+                className={`w-full h-1 rounded-lg appearance-none cursor-pointer accent-emerald-500 ${isDarkMode ? "bg-slate-800" : "bg-slate-200"
+                  }`}
               />
-              <span className={`text-[11px] font-mono font-bold flex-shrink-0 ${
-                isDarkMode ? "text-slate-400" : "text-slate-500"
-              }`}>
+              <span className={`text-[11px] font-mono font-bold flex-shrink-0 ${isDarkMode ? "text-slate-400" : "text-slate-500"
+                }`}>
                 {formatTime(totalDuration ? Math.max(0, totalDuration - currentTime) : 0)}
               </span>
             </div>
@@ -456,11 +447,10 @@ export default function AudioRecorder({
                 else if (playbackSpeed === 1.5) setPlaybackSpeed(2);
                 else setPlaybackSpeed(1);
               }}
-              className={`px-2.5 py-1.5 text-[11px] font-mono font-bold rounded-md transition-colors border ${
-                isDarkMode 
-                  ? "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800" 
+              className={`px-2.5 py-1.5 text-[11px] font-mono font-bold rounded-md transition-colors border ${isDarkMode
+                  ? "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800"
                   : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-              }`}
+                }`}
             >
               {playbackSpeed}x
             </button>
@@ -469,11 +459,10 @@ export default function AudioRecorder({
             <a
               href={audioUrl}
               download={`recitation_sample_${Date.now()}.webm`}
-              className={`p-2 rounded-md transition-colors flex items-center justify-center hover:scale-105 active:scale-95 border ${
-                isDarkMode 
-                  ? "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800" 
+              className={`p-2 rounded-md transition-colors flex items-center justify-center hover:scale-105 active:scale-95 border ${isDarkMode
+                  ? "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800"
                   : "bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-700 hover:bg-slate-100"
-              }`}
+                }`}
             >
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
@@ -484,11 +473,10 @@ export default function AudioRecorder({
             <button
               type="button"
               onClick={deleteRecording}
-              className={`p-2 rounded-md transition-colors flex items-center justify-center hover:scale-105 active:scale-95 border ${
-                isDarkMode 
-                  ? "bg-rose-950/20 border-rose-900/50 text-rose-400 hover:bg-rose-900/40 hover:text-rose-300" 
+              className={`p-2 rounded-md transition-colors flex items-center justify-center hover:scale-105 active:scale-95 border ${isDarkMode
+                  ? "bg-rose-950/20 border-rose-900/50 text-rose-400 hover:bg-rose-900/40 hover:text-rose-300"
                   : "bg-rose-50 border-rose-100 text-rose-500 hover:bg-rose-100 hover:text-rose-600"
-              }`}
+                }`}
               title="Delete audio and reset"
             >
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4.5 h-4.5">
@@ -507,13 +495,12 @@ export default function AudioRecorder({
               type="button"
               onClick={startRecording}
               disabled={isLoading || !!audioUrl}
-              className={`w-16 h-16 rounded-full flex items-center justify-center shadow-lg transition-all transform hover:scale-105 active:scale-95 duration-300 ${
-                (audioUrl || disabled)
+              className={`w-16 h-16 rounded-full flex items-center justify-center shadow-lg transition-all transform hover:scale-105 active:scale-95 duration-300 ${(audioUrl || disabled)
                   ? isDarkMode
                     ? "bg-slate-900 text-slate-700 cursor-not-allowed shadow-none border border-slate-800"
-                    : "bg-slate-100 text-slate-300 cursor-not-allowed shadow-none border border-slate-200" 
+                    : "bg-slate-100 text-slate-300 cursor-not-allowed shadow-none border border-slate-200"
                   : "bg-gradient-to-tr from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white shadow-emerald-500/20"
-              }`}
+                }`}
             >
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.2} stroke="currentColor" className="w-6 h-6">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
@@ -527,10 +514,9 @@ export default function AudioRecorder({
           </div>
         ) : (
           /* TRIPLE CIRCLE RECORDING DOCK CONTROL LAYOUT */
-          <div className={`flex items-center justify-center gap-6 p-3 rounded-full shadow-xl animate-fade-in transition-all border ${
-            isDarkMode ? "bg-slate-950 border-slate-800" : "bg-slate-900 border-slate-800"
-          }`}>
-            
+          <div className={`flex items-center justify-center gap-6 p-3 rounded-full shadow-xl animate-fade-in transition-all border ${isDarkMode ? "bg-slate-950 border-slate-800" : "bg-slate-900 border-slate-800"
+            }`}>
+
             {/* TRASH CANCEL BUTTON */}
             <button
               type="button"
