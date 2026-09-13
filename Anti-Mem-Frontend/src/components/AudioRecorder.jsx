@@ -92,7 +92,7 @@ export default function AudioRecorder({
     };
   }, []);
 
-  const cleanupAudioNodes = () => {
+  function cleanupAudioNodes() {
     if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
     if (streamSourceRef.current) {
@@ -208,7 +208,7 @@ export default function AudioRecorder({
     }
   };
 
-  const pauseRecording = () => {
+  function pauseRecording() {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
       mediaRecorderRef.current.pause();
       setIsPaused(true);

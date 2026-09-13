@@ -73,11 +73,13 @@ export default function ReadAndTapMode({
       () => 0.5 - Math.random()
     );
 
-    setBankChips(allChips);
-    setPlacedChips([]);
-    setShakingChipIds(new Set());
-    setIsCheckSuccess(false);
-    setAttempts(0);
+    setTimeout(() => {
+  setBankChips(allChips);
+  setPlacedChips([]);
+  setShakingChipIds(new Set());
+  setIsCheckSuccess(false);
+  setAttempts(0);
+}, 0);
   }, [tokens, currentUnit]);
 
   // Click on a chip in the bank (places it into slots)
@@ -251,7 +253,7 @@ export default function ReadAndTapMode({
             Previous Sentence:
           </span>
           <p className="text-sm font-serif italic leading-relaxed text-slate-200">
-            "{currentUnit.anchor}"
+            {`$"{currentUnit.anchor}"`}
           </p>
         </div>
       )}
@@ -366,7 +368,7 @@ export default function ReadAndTapMode({
         <div className="flex flex-wrap gap-2.5 min-h-[65px] items-center">
           {bankChips.length === 0 ? (
             <div className="w-full text-center py-2 text-xs text-slate-400 italic">
-              All words placed. Tap "Check Sentence" to verify.
+              All words placed. Tap {`$"Check Sentence"`} to verify.
             </div>
           ) : (
             bankChips.map((chip) => (

@@ -319,7 +319,7 @@ async def test_gemini_evaluator_success_mock():
     mock_client = MagicMock()
     mock_client.aio.models.generate_content = AsyncMock(return_value=mock_response)
 
-    with patch.object(provider, "_get_client", return_value=mock_client):
+    with patch.object(provider, "_create_client", return_value=mock_client):
         result = await provider.evaluate(
             reference_text=SAMPLE_REFERENCE,
             transcript=SAMPLE_TRANSCRIPT_HIGH,

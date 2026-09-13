@@ -31,7 +31,7 @@ export default function Home() {
 
   const [hintMessage, setHintMessage] = useState("");
   const [revealMessage, setRevealMessage] = useState("");
-  const [inputLanguageError, setInputLanguageError] = useState("");
+  // const [inputLanguageError, setInputLanguageError] = useState("");
 
   // Upload Modal & Multi-Image States
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -192,29 +192,36 @@ export default function Home() {
     isLiveActiveRef.current = isLiveActive;
   }, [isLiveActive]);
 
-  useEffect(() => {
-    if (!referenceText.trim()) {
-      setInputLanguageError("");
-      return;
-    }
-    const nonEnglishRegex = /[^\P{L}\p{Script=Latin}]/u;
-    if (nonEnglishRegex.test(referenceText)) {
-      setInputLanguageError("Validation Error: Only English text input is supported. Voice features have been locked.");
-    } else {
-      setInputLanguageError("");
-    }
-  }, [referenceText]);
+  // useEffect(() => {
+  //   if (!referenceText.trim()) {
+  //     setInputLanguageError("");
+  //     return;
+  //   }
+  //   const nonEnglishRegex = /[^\P{L}\p{Script=Latin}]/u;
+  //   if (nonEnglishRegex.test(referenceText)) {
+  //     setInputLanguageError("Validation Error: Only English text input is supported. Voice features have been locked.");
+  //   } else {
+  //     setInputLanguageError("");
+  //   }
+  // }, [referenceText]);
+
+  const nonEnglishRegex = /[^\P{L}\p{Script=Latin}]/u;
+  const inputLanguageError = !referenceText.trim()
+  ? ""
+  : nonEnglishRegex.test(referenceText)
+  ? "Please input English text only."
+  : "";
 
   useEffect(() => {
     let interval;
     if (isLoading) {
-      setLoadingStep(0);
+      setTimeout(() => setLoadingStep(0), 0);
       interval = setInterval(() => {
         setLoadingStep((prev) => (prev < loadingMessages.length - 1 ? prev + 1 : prev));
       }, 2500);
     }
     return () => clearInterval(interval);
-  }, [isLoading]);
+  }, [isLoading, loadingMessages.length]);
 
   useEffect(() => {
     return () => {
@@ -439,7 +446,7 @@ export default function Home() {
   return `${m}:${s}`;
 };
 
-  const stopVoiceCapture = () => {
+  function stopVoiceCapture  () {
     if (recognitionRef.current) {
       recognitionRef.current.onend = null;
       recognitionRef.current.onerror = null;
@@ -571,7 +578,9 @@ export default function Home() {
       setRevealMessage("");
       setIsTextHidden(true);
 
-      const wsUrl = "ws://localhost:8000/live-recitation";
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+      const wsBase = apiBase.replace(/^http/, "ws");
+      const wsUrl = `${wsBase}/live-recitation`;
       const ws = new WebSocket(wsUrl);
       socketRef.current = ws;
 

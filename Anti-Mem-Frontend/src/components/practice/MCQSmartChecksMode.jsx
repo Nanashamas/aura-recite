@@ -418,7 +418,7 @@ function NextLineMCQ({ question, onAnswer, isDarkMode }) {
           <AudioPlayButton text={question.anchor} isDarkMode={isDarkMode} />
         </div>
         <p className="text-sm font-serif italic leading-relaxed text-slate-200">
-          "{question.anchor}"
+          {`$"{question.anchor}"`}
         </p>
       </div>
 
@@ -572,7 +572,7 @@ function TrueFalseMCQ({ question, onAnswer, isDarkMode }) {
             ? "text-rose-300"
             : "text-slate-100"
         }`}>
-          "{question.displaySentence}"
+          {`$"{question.displaySentence}"`}
         </p>
       </div>
 
@@ -726,6 +726,29 @@ export default function MCQSmartChecksMode({ passage, isDarkMode = false, onComp
   const totalQuestions = questions.length;
   const progressPercent = totalQuestions > 0 ? Math.round((questionIndex / totalQuestions) * 100) : 0;
 
+  const advanceToNext = useCallback(
+    (lastCorrect) => {
+      setAnsweredCorrect(null);
+      setShowHint(false);
+
+      const nextIndex = questionIndex + 1;
+      if (nextIndex >= totalQuestions) {
+        const finalScore = Math.round(
+          ((score + (lastCorrect ? 1 : 0)) / (totalQuestions || 1)) * 100
+        );
+        onComplete?.({
+          mode: "mcq-smart-checks",
+          score: Math.min(100, finalScore),
+          totalUnits: totalQuestions,
+          passageTitle: passage?.title || "My Reference Material",
+        });
+      } else {
+        setQuestionIndex(nextIndex);
+      }
+    },
+    [questionIndex, totalQuestions, score, onComplete, passage?.title]
+  );
+
   const handleAnswer = useCallback(
     (isCorrect) => {
       setAnsweredCorrect(isCorrect);
@@ -744,29 +767,8 @@ export default function MCQSmartChecksMode({ passage, isDarkMode = false, onComp
         advanceToNext(isCorrect);
       }, 1900);
     },
-    [questionIndex, score, totalQuestions]
+    [advanceToNext]
   );
-
-  const advanceToNext = (lastCorrect) => {
-    setAnsweredCorrect(null);
-    setShowHint(false);
-
-    const nextIndex = questionIndex + 1;
-    if (nextIndex >= totalQuestions) {
-      // Session complete
-      const finalScore = Math.round(
-        ((score + (lastCorrect ? 1 : 0)) / totalQuestions) * 100
-      );
-      onComplete?.({
-        mode: "mcq-smart-checks",
-        score: Math.min(100, finalScore),
-        totalUnits: totalQuestions,
-        passageTitle: passage?.title || "My Reference Material",
-      });
-    } else {
-      setQuestionIndex(nextIndex);
-    }
-  };
 
   const handleNext = () => {
     playTapSound();

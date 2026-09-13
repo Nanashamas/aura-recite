@@ -37,11 +37,13 @@ export default function PracticeArena({
 
   // Sync inputText and confirmedText if parent referenceText changes externally
   useEffect(() => {
-    if (referenceText && referenceText.trim() && referenceText !== confirmedText) {
+  if (referenceText && referenceText.trim() && referenceText !== confirmedText) {
+    setTimeout(() => {
       setInputText(referenceText);
       setConfirmedText(referenceText.trim());
-    }
-  }, [referenceText]);
+    }, 0);
+  }
+}, [referenceText, confirmedText]);
 
   // Dynamically parse quiz sentences directly from user's confirmed text
   const currentPassage = useMemo(() => {
@@ -120,7 +122,7 @@ export default function PracticeArena({
                 Recitation Quiz
               </h1>
               <p className="text-sm text-slate-300 max-w-md leading-relaxed">
-                Paste or type the passage you want to practice. Click "Generate Quiz" to begin.
+                Paste or type the passage you want to practice. Click {`$"Generate Quiz"`} to begin.
               </p>
             </div>
 

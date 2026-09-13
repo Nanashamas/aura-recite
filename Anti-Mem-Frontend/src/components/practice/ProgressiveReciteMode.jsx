@@ -132,15 +132,17 @@ export default function ProgressiveReciteMode({
   useEffect(() => {
     stopSpeaking();
     stopVoiceRecording();
-    setIsAnchorPlaying(false);
-    setBlankValues({});
-    setActiveBlankIndex(null);
-    setRevealedLetterCounts({});
-    setSpeechTranscript("");
-    setEvaluatedResults(null);
-    setRoundScore(null);
-    setIsRoundPassed(false);
-    setToastMessage("");
+    setTimeout(() => {
+  setIsAnchorPlaying(false);
+  setBlankValues({});
+  setActiveBlankIndex(null);
+  setRevealedLetterCounts({});
+  setSpeechTranscript("");
+  setEvaluatedResults(null);
+  setRoundScore(null);
+  setIsRoundPassed(false);
+  setToastMessage("");
+}, 0);   
   }, [currentRoundIndex, unitIndex]);
 
   // Play Anchor sentence via speech synthesis
@@ -332,7 +334,7 @@ export default function ProgressiveReciteMode({
     }
   };
 
-  const stopVoiceRecording = () => {
+  function stopVoiceRecording() {
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
@@ -592,7 +594,7 @@ export default function ProgressiveReciteMode({
               Previous Sentence:
             </span>
             <p className="text-sm font-serif italic leading-relaxed text-slate-200">
-              "{currentUnit.anchor}"
+              {`$"{currentUnit.anchor}"`}
             </p>
           </div>
 

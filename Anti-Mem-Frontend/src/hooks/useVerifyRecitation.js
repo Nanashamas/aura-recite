@@ -3,6 +3,8 @@
 import { useState, useRef } from "react";
 import axios from "axios";
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
 export default function useVerifyRecitation() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -46,7 +48,7 @@ export default function useVerifyRecitation() {
 
     try {
       const response = await axios.post(
-        "http://localhost:8000/verify-recitation/",
+        `${API_BASE_URL}/verify-recitation/`,
         formData,
         {
           headers: {
@@ -64,9 +66,23 @@ export default function useVerifyRecitation() {
       }
 
       console.error("Pipeline Communication Failure:", err);
+
+      // Handle Rate Limiting (429) cleanly
+      if (err.response?.status === 429) {
+        setError("You are testing recitations quickly! Please wait a moment before submitting again.");
+        return;
+      }
+
+      // Handle Payload Limits (413)
+      if (err.response?.status === 413) {
+        setError("The audio recording file is too large. Please record a shorter recitation.");
+        return;
+      }
+
+      // User-friendly production fallback
       setError(
         err.response?.data?.detail ||
-          "Failed to communicate with the evaluation backend server. Ensure FastAPI is active on port 8000."
+          "Failed to process your recitation. Please check your connection and try again."
       );
     } finally {
       if (abortControllerRef.current === controller) {
@@ -85,6 +101,7 @@ export default function useVerifyRecitation() {
     evaluationResult,
   };
 }
+
 
 // "use client";
 
