@@ -234,9 +234,9 @@ async def transcribe_audio_with_gemini(
     reference_hint: str = ""
 ) -> str:
     """
-    High-availability, ultra-low latency transcription helper.
-    Performs rapid failover (3.5s timeout) across Gemini models before
-    defaulting to local Whisper.
+    High-availability audio transcription with multi-model fallback.
+    Tries high-capacity models with a resilient 8-second timeout before
+    falling back to local Whisper if available.
     """
     prompt = (
         "Transcribe the following audio recording verbatim. "
@@ -244,16 +244,13 @@ async def transcribe_audio_with_gemini(
         "Output ONLY the exact spoken words without notes or intros."
     )
     
- 
     if not mime_type or mime_type == "application/octet-stream":
         mime_type = "audio/wav"
 
-    # Prioritize fastest models first
-    candidate_models = [
-        "gemini-3.5-transcribe",
-        "gemini-3.5-flash",
-       
-    ]
+    # Prioritize high-capacity, stable models with env variable override
+    default_models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.5-flash"]
+    primary_model = os.getenv("GEMINI_MODEL")
+    candidate_models = [primary_model] + [m for m in default_models if m != primary_model] if primary_model else default_models
     
     last_error = None
 
@@ -269,10 +266,10 @@ async def transcribe_audio_with_gemini(
                     config=types.GenerateContentConfig(temperature=0.0)
                 )
 
-            # Strict 3.5s execution budget per API call for rapid failover
+            # 8.0s timeout gives Google audio servers sufficient processing time
             response = await asyncio.wait_for(
                 asyncio.to_thread(_call_api),
-                timeout=3.5
+                timeout=8.0
             )
 
             if response and response.text:
@@ -280,13 +277,13 @@ async def transcribe_audio_with_gemini(
                 return response.text.strip()
 
         except asyncio.TimeoutError:
-            last_error = f"Model '{model}' timed out after 3.5s"
-            logger.warning(f"{last_error}. Switching model immediately...")
+            last_error = f"Model '{model}' timed out after 8.0s"
+            logger.warning(f"{last_error}. Switching model...")
             continue
 
         except APIError as e:
             last_error = f"API Error on '{model}': {e.code} - {e.message}"
-            logger.warning(f"Model '{model}' failed ({e.code}). Switching model immediately...")
+            logger.warning(f"Model '{model}' returned error {e.code}. Switching to fallback...")
             continue
 
         except Exception as e:
@@ -294,10 +291,10 @@ async def transcribe_audio_with_gemini(
             logger.error(last_error)
             continue
 
-    # ── Emergency Fallback: Local Whisper Model ─────────────────────────────────
-    logger.warning("All Cloud Gemini endpoints unavailable. Failing over to local Whisper...")
-    try:
-        if 'whisper_model' in globals() and whisper_model:
+    # ── Emergency Fallback: Local Whisper Model (if initialized) ─────────────
+    if globals().get('whisper_model'):
+        logger.warning("All Cloud Gemini endpoints unavailable. Failing over to local Whisper...")
+        try:
             with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as temp_file:
                 temp_file.write(audio_bytes)
                 temp_path = temp_file.name
@@ -319,14 +316,13 @@ async def transcribe_audio_with_gemini(
             finally:
                 if os.path.exists(temp_path):
                     os.remove(temp_path)
-    except Exception as whisper_err:
-        logger.error(f"Local Whisper failover failed: {whisper_err}")
+        except Exception as whisper_err:
+            logger.error(f"Local Whisper failover failed: {whisper_err}")
 
     raise HTTPException(
         status_code=503,
         detail=f"Transcription pipeline unavailable: {last_error}"
     )
-
 
 @app.post(
     "/verify-recitation/",
