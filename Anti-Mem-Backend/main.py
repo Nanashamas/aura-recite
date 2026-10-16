@@ -234,9 +234,9 @@ async def transcribe_audio_with_gemini(
     reference_hint: str = ""
 ) -> str:
     """
-    High-availability audio transcription with multi-model fallback.
-    Tries high-capacity models with a resilient 8-second timeout before
-    falling back to local Whisper if available.
+    Production-grade audio transcription using the Gemini 3.5 family.
+    Includes automated retries with exponential backoff on 503 demand spikes,
+    disables thinking overhead for pure verbatim transcription, and pools 3.5 models.
     """
     prompt = (
         "Transcribe the following audio recording verbatim. "
@@ -247,53 +247,65 @@ async def transcribe_audio_with_gemini(
     if not mime_type or mime_type == "application/octet-stream":
         mime_type = "audio/wav"
 
-    # Prioritize high-capacity, stable models with env variable override
-    default_models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.5-flash"]
-    primary_model = os.getenv("GEMINI_MODEL")
-    candidate_models = [primary_model] + [m for m in default_models if m != primary_model] if primary_model else default_models
-    
+    # Gemini 3.5 models pool
+    candidate_models = ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
     last_error = None
 
     for model in candidate_models:
-        try:
-            def _call_api():
-                return genai_client.models.generate_content(
-                    model=model,
-                    contents=[
-                        prompt,
-                        types.Part.from_bytes(data=audio_bytes, mime_type=mime_type),
-                    ],
-                    config=types.GenerateContentConfig(temperature=0.0)
+        # Retry up to 3 times per model on transient 503 spikes
+        for attempt in range(1, 4):
+            try:
+                def _call_api():
+                    return genai_client.models.generate_content(
+                        model=model,
+                        contents=[
+                            prompt,
+                            types.Part.from_bytes(data=audio_bytes, mime_type=mime_type),
+                        ],
+                        config=types.GenerateContentConfig(
+                            temperature=0.0,
+                            # Disable thinking/reasoning to maximize transcription speed and minimize server compute load
+                            thinking_config=types.ThinkingConfig(thinking_budget=0)
+                        )
+                    )
+
+                response = await asyncio.wait_for(
+                    asyncio.to_thread(_call_api),
+                    timeout=12.0  # Allow enough time for audio transfer + inference
                 )
 
-            # 8.0s timeout gives Google audio servers sufficient processing time
-            response = await asyncio.wait_for(
-                asyncio.to_thread(_call_api),
-                timeout=8.0
-            )
+                if response and response.text:
+                    logger.info(f"Successfully transcribed audio using '{model}' on attempt {attempt}")
+                    return response.text.strip()
 
-            if response and response.text:
-                logger.info(f"Successfully transcribed audio using '{model}'")
-                return response.text.strip()
+            except asyncio.TimeoutError:
+                last_error = f"Model '{model}' timed out after 12s on attempt {attempt}"
+                logger.warning(last_error)
+                if attempt < 3:
+                    await asyncio.sleep(1.0 * attempt)
+                    continue
+                break
 
-        except asyncio.TimeoutError:
-            last_error = f"Model '{model}' timed out after 8.0s"
-            logger.warning(f"{last_error}. Switching model...")
-            continue
+            except APIError as e:
+                last_error = f"API Error on '{model}': {e.code} - {e.message}"
+                # If Google returns 503 (high demand) or 429, back off and retry before failing over
+                if e.code in [503, 429]:
+                    logger.warning(f"Model '{model}' hit temporary load (code {e.code}) on attempt {attempt}. Retrying in {1.5 * attempt}s...")
+                    if attempt < 3:
+                        await asyncio.sleep(1.5 * attempt)
+                        continue
+                # If another API error occurs, exit retry loop and test next candidate model
+                logger.warning(f"Model '{model}' failed permanently with code {e.code}: {e.message}")
+                break
 
-        except APIError as e:
-            last_error = f"API Error on '{model}': {e.code} - {e.message}"
-            logger.warning(f"Model '{model}' returned error {e.code}. Switching to fallback...")
-            continue
+            except Exception as e:
+                last_error = f"Unexpected error on '{model}': {str(e)}"
+                logger.error(last_error)
+                break
 
-        except Exception as e:
-            last_error = f"Unexpected error on '{model}': {str(e)}"
-            logger.error(last_error)
-            continue
-
-    # ── Emergency Fallback: Local Whisper Model (if initialized) ─────────────
+    # ── Emergency Fallback: Local Whisper Model (if running) ───────────────────
     if globals().get('whisper_model'):
-        logger.warning("All Cloud Gemini endpoints unavailable. Failing over to local Whisper...")
+        logger.warning("Gemini 3.5 endpoints temporarily busy. Failing over to local Whisper...")
         try:
             with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as temp_file:
                 temp_file.write(audio_bytes)
@@ -303,7 +315,7 @@ async def transcribe_audio_with_gemini(
                 def _run_whisper():
                     segments, _ = whisper_model.transcribe(
                         temp_path,
-                        beam_size=2,
+                        beam_size=1,
                         language="en",
                         vad_filter=True,
                         initial_prompt=f"Reference keywords: {reference_hint[:200]}" if reference_hint else None
