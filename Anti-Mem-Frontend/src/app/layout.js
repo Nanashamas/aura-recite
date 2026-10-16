@@ -1,4 +1,6 @@
 import { Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
+
 import "./globals.css";
 
 const geistSans = Geist({
@@ -28,6 +30,13 @@ export default function RootLayout({ children }) {
       </head>
       <body className="min-h-full flex flex-col font-sans">
         {children}
+
+        {/* Load Tally widget script */}
+        <Script
+          src="https://tally.so/widgets/embed.js"
+          strategy="afterInteractive"
+        />
+
       </body>
     </html>
   );

@@ -12,7 +12,7 @@ function getAudioContext() {
     }
   }
   if (audioCtx && audioCtx.state === "suspended") {
-    audioCtx.resume().catch(() => {});
+    audioCtx.resume().catch(() => { });
   }
   return audioCtx;
 }
@@ -167,11 +167,11 @@ export function playAchievementMelody() {
     const now = ctx.currentTime;
 
     const melody = [
-      { f: 523.25, t: 0,    d: 0.12 },   // C5
+      { f: 523.25, t: 0, d: 0.12 },   // C5
       { f: 659.25, t: 0.13, d: 0.12 },   // E5
       { f: 783.99, t: 0.26, d: 0.12 },   // G5
       { f: 880.00, t: 0.39, d: 0.22 },   // A5
-      { f: 1046.5, t: 0.62, d: 0.4  },   // C6 hold
+      { f: 1046.5, t: 0.62, d: 0.4 },   // C6 hold
     ];
 
     melody.forEach(({ f, t, d }) => {

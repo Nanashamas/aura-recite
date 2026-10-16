@@ -546,7 +546,7 @@ export default function ProgressiveReciteMode({
   return (
     <div className="w-full flex flex-col gap-5 fade-slide-up">
       {/* ── UNIFIED 3-SEGMENT PROGRESS STEPPER ────────────────── */}
-      <div className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-black/40 border border-white/10">
+      <div className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-[#F9E0E7] border border-[#F3BDCB]">
         {ROUND_CONFIGS.map((step, i) => {
           const isCurrent = i === currentRoundIndex;
           const isCompleted = i < currentRoundIndex || (isCurrent && isRoundPassed);
@@ -561,19 +561,19 @@ export default function ProgressiveReciteMode({
               }}
               className={`py-2.5 px-3 rounded-xl border text-center transition-all cursor-pointer flex items-center justify-between gap-1.5 ${
                 isCurrent
-                  ? "border-[#FEC545] bg-[#FEC545]/15 shadow-[0_0_15px_rgba(254,197,69,0.15)] text-[#FEC545] font-bold"
+                  ? "border-[#E04D75] bg-[#E04D75]/15 shadow-[0_0_15px_rgba(224,77,117,0.15)] text-[#E04D75] font-bold"
                   : isCompleted
-                  ? "border-emerald-500/40 bg-emerald-950/20 text-emerald-300 font-semibold"
+                  ? "border-pink-500/40 bg-pink-950/20 text-pink-300 font-semibold"
                   : isDarkMode
-                  ? "border-transparent text-slate-400 hover:text-slate-200"
-                  : "border-transparent text-slate-600 hover:text-black"
+                  ? "border-transparent text-[#7A526A] hover:text-[#F3BDCB]"
+                  : "border-transparent text-[#7A526A] hover:text-[#2C1A2E]"
               }`}
             >
               <span className="text-xs truncate">{step.label}</span>
               {isCompleted ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-pink-400 flex-shrink-0" />
               ) : score !== null ? (
-                <span className="text-[10px] font-mono text-[#FEC545]">{score}%</span>
+                <span className="text-[10px] font-mono text-[#E04D75]">{score}%</span>
               ) : null}
             </button>
           );
@@ -582,21 +582,15 @@ export default function ProgressiveReciteMode({
 
       {/* ── ANCHOR PROMPT: PREVIOUS SENTENCE (ICON AUDIO BUTTON) ── */}
       {currentUnit?.anchor && (
-        <div
-          className={`p-4 rounded-2xl border transition-all flex items-start justify-between gap-3 ${
-            isDarkMode
-              ? "bg-slate-900/60 border-white/[0.08] text-slate-300"
-              : "bg-white/80 border-[#FEC545]/30 text-slate-700 shadow-sm"
-          }`}
-        >
-          <div className="flex-1">
-            <span className="text-[11px] font-semibold text-slate-400 block mb-1">
-              Previous Sentence:
-            </span>
-            <p className="text-sm font-serif italic leading-relaxed text-slate-200">
-              {`$"{currentUnit.anchor}"`}
-            </p>
-          </div>
+        <div className="flex items-center justify-between p-4 mb-4 rounded-xl bg-[#FCE7EC] border border-[#F3BDCB]">
+    <div>
+      <span className="block text-[11px] font-bold uppercase tracking-wider text-[#7A526A] mb-1">
+        Previous Sentence:
+      </span>
+      <p className="text-sm font-medium text-[#2C1A2E] italic">
+        &ldquo;{currentUnit.anchor}&rdquo;
+      </p>
+    </div>
 
           {/* Icon-Only Audio Button */}
           <button
@@ -605,7 +599,7 @@ export default function ProgressiveReciteMode({
             className={`p-2 rounded-xl transition-all shadow-sm active:scale-95 cursor-pointer flex-shrink-0 ${
               isAnchorPlaying
                 ? "bg-rose-500 text-white animate-pulse"
-                : "bg-[#FEC545] text-black hover:bg-[#FEC545]/90 hover:shadow-[0_0_15px_rgba(254,197,69,0.3)]"
+                : "bg-[#E04D75] text-white hover:bg-[#C83B61]/90 hover:shadow-[0_0_15px_rgba(224,77,117,0.3)]"
             }`}
             title={isAnchorPlaying ? "Stop Audio" : "Play audio"}
           >
@@ -620,7 +614,7 @@ export default function ProgressiveReciteMode({
           className={`p-6 rounded-2xl border transition-all ${
             isDarkMode
               ? "glass-card border-white/[0.08]"
-              : "glass-card-light border-[#FEC545]/30"
+              : "glass-card-light border-[#E04D75]/30"
           }`}
         >
           {/* Subtle Stage 2 Hint Button Header */}
@@ -629,7 +623,7 @@ export default function ProgressiveReciteMode({
               <button
                 id="stage2-hint-btn"
                 onClick={handleStage2ProgressiveHint}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold text-[#FEC545] hover:opacity-80 transition-all flex items-center gap-1 cursor-pointer border border-[#FEC545]/30 bg-[#FEC545]/10"
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold text-[#E04D75] hover:opacity-80 transition-all flex items-center gap-1 cursor-pointer border border-[#E04D75]/30 bg-[#E04D75]/10"
                 title="Reveal the next letter of the active blank"
               >
                 <Lightbulb className="w-3.5 h-3.5" />
@@ -656,7 +650,7 @@ export default function ProgressiveReciteMode({
                     className="inline-flex items-baseline gap-1 my-0.5 group"
                   >
                     {token.leadingPunct && (
-                      <span className="font-serif text-base text-slate-200 select-none">
+                      <span className="font-serif text-base text-[#2C1A2E] select-none">
                         {token.leadingPunct}
                       </span>
                     )}
@@ -675,31 +669,31 @@ export default function ProgressiveReciteMode({
                         }}
                         className={`h-9 px-2.5 text-center text-sm font-sans font-bold rounded-xl border transition-all outline-none ${
                           isCorrect
-                            ? "bg-emerald-500/20 border-emerald-500/60 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.2)]"
+                            ? "bg-pink-500/20 border-pink-500/60 text-pink-300 shadow-[0_0_12px_rgba(236,72,153,0.2)]"
                             : isIncorrect || isMissing
                             ? "bg-rose-950/80 border-rose-500 text-rose-300 shake shadow-[0_0_12px_rgba(244,63,94,0.3)]"
                             : activeBlankIndex === idx
-                            ? "bg-[#FEC545]/15 border-[#FEC545] text-white shadow-[0_0_15px_rgba(254,197,69,0.3)] ring-1 ring-[#FEC545]"
+                            ? "bg-[#E04D75]/15 border-[#E04D75] text-white shadow-[0_0_15px_rgba(224,77,117,0.3)] ring-1 ring-[#E04D75]"
                             : isDarkMode
-                            ? "bg-black/40 border-white/15 text-slate-100 hover:border-[#FEC545]/50"
-                            : "bg-white border-slate-300 text-slate-900 hover:border-[#FEC545]"
+                            ? "bg-[#1A0D14]/40 border-[#F3B2C0]/15 text-[#F9E0E7] hover:border-[#E04D75]/50"
+                            : "bg-white border-[#F3BDCB] text-[#2C1A2E] hover:border-[#E04D75]"
                         }`}
                       />
                       {/* Letter count badge */}
-                      <span className="absolute -top-2.5 right-1 px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold bg-[#FEC545] text-black border border-black/20 shadow-xs pointer-events-none">
+                      <span className="absolute -top-2.5 right-1 px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold bg-[#E04D75] text-white border border-[#2C1A2E]/20 shadow-xs pointer-events-none">
                         {token.letterCount}L
                       </span>
 
                       {/* Reveal correction if failed */}
                       {(isIncorrect || isMissing) && (
-                        <span className="text-[10px] text-emerald-400 font-sans font-medium mt-0.5">
+                        <span className="text-[10px] text-pink-400 font-sans font-medium mt-0.5">
                           {token.word}
                         </span>
                       )}
                     </div>
 
                     {token.trailingPunct && (
-                      <span className="font-serif text-base text-slate-200 select-none">
+                      <span className="font-serif text-base text-[#2C1A2E] select-none">
                         {token.trailingPunct}
                       </span>
                     )}
@@ -711,7 +705,7 @@ export default function ProgressiveReciteMode({
                 <span
                   key={`token-word-${idx}`}
                   className={`inline-flex items-center font-serif text-base ${
-                    isDarkMode ? "text-slate-100" : "text-black"
+                    isDarkMode ? "text-[#F9E0E7]" : "text-[#2C1A2E]"
                   }`}
                 >
                   {token.leadingPunct}{token.word}{token.trailingPunct}
@@ -728,7 +722,7 @@ export default function ProgressiveReciteMode({
           className={`p-6 rounded-2xl border transition-all ${
             isDarkMode
               ? "glass-card border-white/[0.08]"
-              : "glass-card-light border-[#FEC545]/30"
+              : "glass-card-light border-[#E04D75]/30"
           }`}
         >
           {/* Header & Mode Switcher */}
@@ -736,7 +730,7 @@ export default function ProgressiveReciteMode({
             {/* Switcher: Voice vs Type */}
             <div
               className={`flex items-center p-0.5 rounded-xl border text-xs font-semibold ${
-                isDarkMode ? "bg-black/40 border-white/10" : "bg-slate-100 border-slate-200"
+                isDarkMode ? "bg-[#1A0D14]/40 border-[#F3B2C0]/10" : "bg-[#F9E0E7] border-[#F3BDCB]"
               }`}
             >
               <button
@@ -747,8 +741,8 @@ export default function ProgressiveReciteMode({
                 }}
                 className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                   stage3InputMode === "voice"
-                    ? "bg-[#FEC545] text-black shadow-sm font-bold"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-[#E04D75] text-white shadow-sm font-bold"
+                    : "text-[#7A526A] hover:text-[#2C1A2E]"
                 }`}
               >
                 <Mic className="w-3.5 h-3.5" />
@@ -763,8 +757,8 @@ export default function ProgressiveReciteMode({
                 }}
                 className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                   stage3InputMode === "type"
-                    ? "bg-[#FEC545] text-black shadow-sm font-bold"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-[#E04D75] text-white shadow-sm font-bold"
+                    : "text-[#7A526A] hover:text-[#2C1A2E]"
                 }`}
               >
                 <Keyboard className="w-3.5 h-3.5" />
@@ -790,7 +784,7 @@ export default function ProgressiveReciteMode({
                     className="inline-flex items-baseline gap-1 my-0.5 group"
                   >
                     {token.leadingPunct && (
-                      <span className="font-serif text-base text-slate-200 select-none">
+                      <span className="font-serif text-base text-[#2C1A2E] select-none">
                         {token.leadingPunct}
                       </span>
                     )}
@@ -809,31 +803,31 @@ export default function ProgressiveReciteMode({
                         }}
                         className={`h-9 px-2.5 text-center text-sm font-sans font-bold rounded-xl border transition-all outline-none ${
                           isCorrect
-                            ? "bg-emerald-500/20 border-emerald-500/60 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.2)]"
+                            ? "bg-pink-500/20 border-pink-500/60 text-pink-300 shadow-[0_0_12px_rgba(236,72,153,0.2)]"
                             : isIncorrect || isMissing
                             ? "bg-rose-950/80 border-rose-500 text-rose-300 shake shadow-[0_0_12px_rgba(244,63,94,0.3)]"
                             : activeBlankIndex === idx
-                            ? "bg-[#FEC545]/15 border-[#FEC545] text-white shadow-[0_0_15px_rgba(254,197,69,0.3)] ring-1 ring-[#FEC545]"
+                            ? "bg-[#E04D75]/15 border-[#E04D75] text-white shadow-[0_0_15px_rgba(224,77,117,0.3)] ring-1 ring-[#E04D75]"
                             : isDarkMode
-                            ? "bg-black/40 border-white/15 text-slate-100 hover:border-[#FEC545]/50"
-                            : "bg-white border-slate-300 text-slate-900 hover:border-[#FEC545]"
+                            ? "bg-[#1A0D14]/40 border-[#F3B2C0]/15 text-[#F9E0E7] hover:border-[#E04D75]/50"
+                            : "bg-white border-[#F3BDCB] text-[#2C1A2E] hover:border-[#E04D75]"
                         }`}
                       />
                       {/* Letter count badge */}
-                      <span className="absolute -top-2.5 right-1 px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold bg-[#FEC545] text-black border border-black/20 shadow-xs pointer-events-none">
+                      <span className="absolute -top-2.5 right-1 px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold bg-[#E04D75] text-white border border-[#2C1A2E]/20 shadow-xs pointer-events-none">
                         {token.letterCount}L
                       </span>
 
                       {/* Reveal correction if failed */}
                       {(isIncorrect || isMissing) && (
-                        <span className="text-[10px] text-emerald-400 font-sans font-medium mt-0.5">
+                        <span className="text-[10px] text-pink-400 font-sans font-medium mt-0.5">
                           {token.word}
                         </span>
                       )}
                     </div>
 
                     {token.trailingPunct && (
-                      <span className="font-serif text-base text-slate-200 select-none">
+                      <span className="font-serif text-base text-[#2C1A2E] select-none">
                         {token.trailingPunct}
                       </span>
                     )}
@@ -844,30 +838,30 @@ export default function ProgressiveReciteMode({
           ) : (
             /* Mode B: Voice Recitation with Live Slot Streaming & Attached Static Punctuation */
             <div className="flex flex-col gap-5">
-              <div className="min-h-[100px] p-4 rounded-xl border border-dashed flex flex-wrap items-center gap-2.5 bg-black/30 border-white/10">
+              <div className="min-h-[100px] p-4 rounded-xl border border-dashed flex flex-wrap items-center gap-2.5 bg-[#F9E0E7] border-[#F3BDCB]">
                 {tokens.map((token, idx) => {
                   const streamedWord = stage3StreamedWords[idx];
 
                   return (
                     <div key={`slot-voice-${idx}`} className="inline-flex items-center gap-1">
                       {token.leadingPunct && (
-                        <span className="font-serif text-sm text-slate-300 select-none">
+                        <span className="font-serif text-sm text-[#7A526A] select-none">
                           {token.leadingPunct}
                         </span>
                       )}
 
                       {streamedWord ? (
-                        <div className="px-3 py-1.5 rounded-xl text-sm font-semibold bg-[#FEC545] text-black border border-[#FEC545] shadow-md chip-pop flex items-center">
+                        <div className="px-3 py-1.5 rounded-xl text-sm font-semibold bg-[#E04D75] text-white border border-[#E04D75] shadow-md chip-pop flex items-center">
                           <span>{streamedWord}</span>
                         </div>
                       ) : (
-                        <div className="h-9 min-w-[50px] px-2.5 rounded-xl border border-dashed border-white/15 bg-white/[0.02] flex flex-col items-center justify-center text-xs font-mono text-slate-400">
-                          <span className="text-[9px] text-[#FEC545] font-bold">{token.letterCount}L</span>
+                        <div className="h-9 min-w-[50px] px-2.5 rounded-xl border border-dashed border-[#F3B2C0]/15 bg-white/[0.02] flex flex-col items-center justify-center text-xs font-mono text-[#7A526A]">
+                          <span className="text-[9px] text-[#E04D75] font-bold">{token.letterCount}L</span>
                         </div>
                       )}
 
                       {token.trailingPunct && (
-                        <span className="font-serif text-base text-slate-300 select-none">
+                        <span className="font-serif text-base text-[#7A526A] select-none">
                           {token.trailingPunct}
                         </span>
                       )}
@@ -884,7 +878,7 @@ export default function ProgressiveReciteMode({
                   className={`relative w-20 h-20 rounded-full flex items-center justify-center transition-all duration-300 transform active:scale-95 shadow-xl cursor-pointer ${
                     isRecording
                       ? "bg-rose-500 text-white mic-pulse shadow-[0_0_35px_rgba(244,63,94,0.6)]"
-                      : "bg-[#FEC545] text-black hover:bg-[#FEC545]/90 shadow-[0_0_25px_rgba(254,197,69,0.3)]"
+                      : "bg-[#E04D75] text-white hover:bg-[#C83B61]/90 shadow-[0_0_25px_rgba(224,77,117,0.3)]"
                   }`}
                 >
                   {isRecording ? (
@@ -894,7 +888,7 @@ export default function ProgressiveReciteMode({
                   )}
                 </button>
 
-                <span className="text-xs font-semibold text-slate-300">
+                <span className="text-xs font-semibold text-[#7A526A]">
                   {isRecording ? "Listening... Recite full continuation aloud" : "Tap Mic to Begin Voice Recitation"}
                 </span>
 
@@ -904,7 +898,7 @@ export default function ProgressiveReciteMode({
                     {Array.from({ length: 16 }).map((_, i) => (
                       <div
                         key={i}
-                        className="w-1.5 rounded-full bg-gradient-to-t from-[#FEC545] to-emerald-400 transition-all duration-75"
+                        className="w-1.5 rounded-full bg-gradient-to-t from-[#E04D75] to-[#F3B2C0] transition-all duration-75"
                         style={{
                           height: `${Math.max(6, Math.min(32, liveVolume * (0.4 + Math.sin(i + Date.now() / 180) * 0.6)))}px`,
                         }}
@@ -918,10 +912,10 @@ export default function ProgressiveReciteMode({
 
           {/* ══ STAGE 3 RESULTS ACCURACY DIFF DISPLAY ══ */}
           {evaluatedResults && (
-            <div className="mt-5 p-4 rounded-2xl bg-black/40 border border-white/10 fade-slide-up">
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-3 flex items-center justify-between">
+            <div className="mt-5 p-4 rounded-2xl bg-[#F9E0E7] border border-[#F3BDCB] fade-slide-up">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#7A526A] mb-3 flex items-center justify-between">
                 <span>Accuracy Result</span>
-                <span className="text-xs font-mono text-[#FEC545] font-bold">
+                <span className="text-xs font-mono text-[#E04D75] font-bold">
                   {roundScore}% Score
                 </span>
               </div>
@@ -936,7 +930,7 @@ export default function ProgressiveReciteMode({
                         key={`eval-diff-${idx}`}
                         className={`px-3 py-1.5 rounded-xl text-sm font-semibold shadow-sm border ${
                           isCorrect
-                            ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50"
+                            ? "bg-pink-500/20 text-pink-300 border-pink-500/50"
                             : "bg-rose-500/20 text-rose-300 border-rose-500/50"
                         }`}
                         title={!isCorrect && item.expected ? `Expected: "${item.expected}"` : "Correct"}
@@ -957,18 +951,18 @@ export default function ProgressiveReciteMode({
           <div
             className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 fade-slide-up shadow-lg border ${
               toastType === "success"
-                ? "bg-emerald-950/80 border-emerald-500/40 text-emerald-300"
+                ? "bg-pink-950/80 border-pink-500/40 text-pink-300"
                 : toastType === "error"
                 ? "bg-rose-950/80 border-rose-500/40 text-rose-300"
-                : "bg-slate-900 border-[#FEC545]/40 text-[#FEC545]"
+                : "bg-white border-[#F3BDCB] text-[#E04D75]"
             }`}
           >
             {toastType === "success" ? (
-              <Sparkles className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+              <Sparkles className="w-4 h-4 text-pink-400 flex-shrink-0" />
             ) : toastType === "error" ? (
               <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
             ) : (
-              <Lightbulb className="w-4 h-4 text-[#FEC545] flex-shrink-0" />
+              <Lightbulb className="w-4 h-4 text-[#E04D75] flex-shrink-0" />
             )}
             <span>{toastMessage}</span>
           </div>
@@ -983,9 +977,9 @@ export default function ProgressiveReciteMode({
                   ? handleEvaluateStage12
                   : handleEvaluateStage3
               }
-              className="flex-1 py-3.5 px-6 rounded-2xl font-bold text-sm bg-[#FEC545] text-black hover:bg-[#FEC545]/90 shadow-xl hover:shadow-[0_0_25px_rgba(254,197,69,0.3)] transition-all transform active:scale-98 cursor-pointer flex items-center justify-center gap-2"
+              className="flex-1 py-3.5 px-6 rounded-2xl font-bold text-sm bg-[#E04D75] text-white hover:bg-[#C83B61]/90 shadow-xl hover:shadow-[0_0_25px_rgba(224,77,117,0.3)] transition-all transform active:scale-98 cursor-pointer flex items-center justify-center gap-2"
             >
-              <Check className="w-4 h-4 text-black" />
+              <Check className="w-4 h-4 text-[#2C1A2E]" />
               <span>
                 {currentRoundIndex < 2 ? "Check Blanks" : "Evaluate Recitation"}
               </span>
@@ -994,9 +988,9 @@ export default function ProgressiveReciteMode({
             <button
               id="proceed-round-btn"
               onClick={handleProceedNextRound}
-              className="flex-1 py-3.5 px-6 rounded-2xl font-bold text-sm bg-emerald-500 text-black hover:bg-emerald-400 shadow-[0_0_25px_rgba(16,185,129,0.4)] transition-all transform active:scale-98 cursor-pointer flex items-center justify-center gap-2"
+              className="flex-1 py-3.5 px-6 rounded-2xl font-bold text-sm bg-[#E04D75] text-white hover:bg-[#C83B61] shadow-[0_0_25px_rgba(236,72,153,0.4)] transition-all transform active:scale-98 cursor-pointer flex items-center justify-center gap-2"
             >
-              <CheckCircle2 className="w-4 h-4 text-black" />
+              <CheckCircle2 className="w-4 h-4 text-[#2C1A2E]" />
               <span>
                 {currentRoundIndex < 2
                   ? `Proceed to Round ${currentRoundIndex + 2}`

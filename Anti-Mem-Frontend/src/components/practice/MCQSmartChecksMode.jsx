@@ -17,6 +17,7 @@ import {
   PenLine,
   FlipHorizontal2,
   ScanSearch,
+  CheckCircle2,
 } from "lucide-react";
 import {
   splitIntoSentences,
@@ -277,10 +278,10 @@ function buildQuestions(sentences, allWords) {
 
 function QuestionHeader({ type }) {
   const labels = {
-    nextLine:      { Icon: Link2,          label: "Next Line",          color: "text-violet-400",   bg: "bg-violet-500/15 border-violet-500/40" },
-    missingWord:   { Icon: PenLine,        label: "Missing Word",       color: "text-sky-400",      bg: "bg-sky-500/15 border-sky-500/40" },
-    trueFalse:     { Icon: FlipHorizontal2,label: "True / False",        color: "text-[#FEC545]",   bg: "bg-[#FEC545]/15 border-[#FEC545]/40" },
-    spotAuthentic: { Icon: ScanSearch,     label: "Spot the Authentic", color: "text-emerald-400", bg: "bg-emerald-500/15 border-emerald-500/40" },
+    nextLine:      { Icon: Link2,          label: "Next Line",          color: "text-fuchsia-400",   bg: "bg-fuchsia-500/15 border-fuchsia-500/40" },
+    missingWord:   { Icon: PenLine,        label: "Missing Word",       color: "text-pink-400",      bg: "bg-pink-500/15 border-pink-500/40" },
+    trueFalse:     { Icon: FlipHorizontal2,label: "True / False",        color: "text-[#E04D75]",   bg: "bg-[#E04D75]/15 border-[#E04D75]/40" },
+    spotAuthentic: { Icon: ScanSearch,     label: "Spot the Authentic", color: "text-pink-400", bg: "bg-pink-500/15 border-pink-500/40" },
   };
   const { Icon, label, color, bg } = labels[type] || {};
   return (
@@ -320,8 +321,8 @@ function AudioPlayButton({ text, isDarkMode }) {
         onClick={handlePlay}
         className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
           isSpeaking
-            ? "bg-[#FEC545] text-black border-[#FEC545] shadow-[0_0_15px_rgba(254,197,69,0.4)]"
-            : "bg-[#FEC545]/10 text-[#FEC545] border-[#FEC545]/30 hover:bg-[#FEC545]/20"
+            ? "bg-[#E04D75] text-white border-[#E04D75] shadow-[0_0_15px_rgba(224,77,117,0.4)]"
+            : "bg-[#E04D75]/10 text-[#E04D75] border-[#E04D75]/30 hover:bg-[#C83B61]/20"
         }`}
       >
         {isSpeaking ? (
@@ -333,7 +334,7 @@ function AudioPlayButton({ text, isDarkMode }) {
       </button>
       <button
         onClick={handleSpeedToggle}
-        className="px-2.5 py-2 rounded-xl text-[11px] font-bold text-slate-400 border border-white/10 hover:border-[#FEC545]/40 hover:text-[#FEC545] transition-all cursor-pointer"
+        className="px-2.5 py-2 rounded-xl text-[11px] font-bold text-[#7A526A] border border-[#F3BDCB] hover:border-[#E04D75]/40 hover:text-[#E04D75] transition-all cursor-pointer"
       >
         {speed}x
       </button>
@@ -347,11 +348,11 @@ function OptionCard({ text, state, onClick, disabled, showIndex }) {
     "w-full text-left p-4 rounded-2xl border text-sm leading-relaxed font-medium transition-all duration-300 relative overflow-hidden";
 
   const stateClasses = {
-    idle: `cursor-pointer bg-white/[0.03] border-white/10 text-slate-200 hover:bg-[#FEC545]/8 hover:border-[#FEC545]/40 hover:text-white active:scale-[0.98]`,
-    correct: `cursor-default bg-emerald-500/15 border-emerald-500/70 text-emerald-200 shadow-[0_0_20px_rgba(16,185,129,0.2)]`,
+    idle: `cursor-pointer bg-white border-[#F3BDCB] text-[#2C1A2E] hover:bg-[#C83B61]/8 hover:border-[#E04D75]/40 hover:text-[#2C1A2E] active:scale-[0.98]`,
+    correct: `cursor-default bg-pink-500/15 border-pink-500/70 text-pink-200 shadow-[0_0_20px_rgba(236,72,153,0.2)]`,
     wrong: `shake cursor-default bg-rose-500/15 border-rose-500/60 text-rose-300`,
-    reveal: `cursor-default bg-emerald-500/10 border-emerald-500/50 text-emerald-300`,
-    disabled: `cursor-default bg-white/[0.02] border-white/5 text-slate-500 opacity-60`,
+    reveal: `cursor-default bg-pink-500/10 border-pink-500/50 text-pink-300`,
+    disabled: `cursor-default bg-white/[0.02] border-[#F3B2C0]/5 text-[#7A526A] opacity-60`,
   };
 
   const finalState = disabled && state === "idle" ? "disabled" : state;
@@ -363,18 +364,18 @@ function OptionCard({ text, state, onClick, disabled, showIndex }) {
       className={`${baseClasses} ${stateClasses[finalState] || stateClasses.idle}`}
     >
       {showIndex && (
-        <span className="absolute top-3 right-3 text-[10px] font-mono text-slate-500">
+        <span className="absolute top-3 right-3 text-[10px] font-mono text-[#7A526A]">
           {String.fromCharCode(65 + showIndex - 1)}
         </span>
       )}
       {state === "correct" && (
-        <CircleCheck className="w-4 h-4 text-emerald-400 inline-block mr-2 flex-shrink-0" />
+        <CircleCheck className="w-4 h-4 text-pink-400 inline-block mr-2 flex-shrink-0" />
       )}
       {state === "wrong" && (
         <CircleX className="w-4 h-4 text-rose-400 inline-block mr-2 flex-shrink-0" />
       )}
       {state === "reveal" && (
-        <BadgeCheck className="w-4 h-4 text-emerald-400 inline-block mr-2 flex-shrink-0" />
+        <BadgeCheck className="w-4 h-4 text-pink-400 inline-block mr-2 flex-shrink-0" />
       )}
       {text}
     </button>
@@ -412,18 +413,18 @@ function NextLineMCQ({ question, onAnswer, isDarkMode }) {
   return (
     <div className="flex flex-col gap-4">
       {/* Anchor sentence */}
-      <div className={`p-4 rounded-2xl border ${isDarkMode ? "bg-slate-900/60 border-white/[0.08]" : "bg-white/80 border-[#FEC545]/30"}`}>
+      <div className={`p-4 rounded-2xl border ${isDarkMode ? "bg-[#2C1A2E]/60 border-white/[0.08]" : "bg-white/80 border-[#E04D75]/30"}`}>
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Current Line:</span>
+          <span className="text-[11px] font-semibold text-[#7A526A] uppercase tracking-wider">Current Line:</span>
           <AudioPlayButton text={question.anchor} isDarkMode={isDarkMode} />
         </div>
-        <p className="text-sm font-serif italic leading-relaxed text-slate-200">
+        <p className="text-sm font-serif italic leading-relaxed text-[#2C1A2E]">
           {`$"{question.anchor}"`}
         </p>
       </div>
 
       {/* Question */}
-      <p className="text-sm font-semibold text-slate-300 px-1">{question.question}</p>
+      <p className="text-sm font-semibold text-[#7A526A] px-1">{question.question}</p>
 
       {/* Options */}
       <div className="flex flex-col gap-2.5">
@@ -474,7 +475,7 @@ function MissingWordMCQ({ question, onAnswer, isDarkMode }) {
       <React.Fragment key={i}>
         {part}
         {i < parts.length - 1 && (
-          <span className="inline-block mx-1 px-3 py-0.5 rounded-lg bg-[#FEC545]/20 border border-[#FEC545]/50 text-[#FEC545] font-bold min-w-[60px] text-center">
+          <span className="inline-block mx-1 px-3 py-0.5 rounded-lg bg-[#E04D75]/20 border border-[#E04D75]/50 text-[#E04D75] font-bold min-w-[60px] text-center">
             ____
           </span>
         )}
@@ -485,14 +486,14 @@ function MissingWordMCQ({ question, onAnswer, isDarkMode }) {
   return (
     <div className="flex flex-col gap-4">
       {/* Sentence with blank */}
-      <div className={`p-5 rounded-2xl border ${isDarkMode ? "bg-slate-900/60 border-white/[0.08]" : "bg-white/80 border-[#FEC545]/30"}`}>
-        <p className="text-sm font-serif leading-relaxed text-slate-100">
+      <div className={`p-5 rounded-2xl border ${isDarkMode ? "bg-[#2C1A2E]/60 border-white/[0.08]" : "bg-white/80 border-[#E04D75]/30"}`}>
+        <p className="text-sm font-serif leading-relaxed text-[#2C1A2E]">
           {renderSentence(question.displaySentence)}
         </p>
       </div>
 
       {/* Question */}
-      <p className="text-sm font-semibold text-slate-300 px-1">{question.question}</p>
+      <p className="text-sm font-semibold text-[#7A526A] px-1">{question.question}</p>
 
       {/* Options grid */}
       <div className="grid grid-cols-2 gap-2.5">
@@ -562,22 +563,22 @@ function TrueFalseMCQ({ question, onAnswer, isDarkMode }) {
   return (
     <div className="flex flex-col gap-4">
       {/* ── Sentence display ──────────────────────────────── */}
-      <div className={`p-5 rounded-2xl border ${isDarkMode ? "bg-slate-900/60 border-white/[0.08]" : "bg-white/80 border-[#FEC545]/30"}`}>
+      <div className={`p-5 rounded-2xl border ${isDarkMode ? "bg-[#2C1A2E]/60 border-white/[0.08]" : "bg-white/80 border-[#E04D75]/30"}`}>
         <div className="flex items-center justify-between mb-2">
-          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Evaluate this line:</span>
+          <span className="text-[11px] font-semibold text-[#7A526A] uppercase tracking-wider">Evaluate this line:</span>
           <AudioPlayButton text={question.displaySentence} isDarkMode={isDarkMode} />
         </div>
         <p className={`text-sm font-serif italic leading-relaxed ${
           phase === "done" && tfAnswer === true && !question.isCorrect
             ? "text-rose-300"
-            : "text-slate-100"
+            : "text-[#2C1A2E]"
         }`}>
           {`$"{question.displaySentence}"`}
         </p>
       </div>
 
       {/* ── Question prompt ───────────────────────────────── */}
-      <p className="text-sm font-semibold text-slate-300 px-1">{question.question}</p>
+      <p className="text-sm font-semibold text-[#7A526A] px-1">{question.question}</p>
 
       {/* ── True / False buttons ──────────────────────────── */}
       <div className="grid grid-cols-2 gap-3">
@@ -601,20 +602,20 @@ function TrueFalseMCQ({ question, onAnswer, isDarkMode }) {
               disabled={isDisabled}
               className={`flex items-center gap-2.5 p-4 rounded-2xl border text-sm font-semibold transition-all duration-300 w-full text-left ${
                 isDisabled && state === "idle"
-                  ? "cursor-default bg-white/[0.02] border-white/5 text-slate-500 opacity-50"
+                  ? "cursor-default bg-white/[0.02] border-[#F3B2C0]/5 text-[#7A526A] opacity-50"
                   : state === "correct"
-                  ? "cursor-default bg-emerald-500/15 border-emerald-500/70 text-emerald-200 shadow-[0_0_20px_rgba(16,185,129,0.2)]"
+                  ? "cursor-default bg-pink-500/15 border-pink-500/70 text-pink-200 shadow-[0_0_20px_rgba(236,72,153,0.2)]"
                   : state === "wrong"
                   ? "shake cursor-default bg-rose-500/15 border-rose-500/60 text-rose-300"
                   : state === "reveal"
-                  ? "cursor-default bg-emerald-500/10 border-emerald-500/40 text-emerald-300"
-                  : "cursor-pointer bg-white/[0.03] border-white/10 text-slate-200 hover:bg-[#FEC545]/8 hover:border-[#FEC545]/40 hover:text-white active:scale-[0.98]"
+                  ? "cursor-default bg-pink-500/10 border-pink-500/40 text-pink-300"
+                  : "cursor-pointer bg-white border-[#F3BDCB] text-[#2C1A2E] hover:bg-[#C83B61]/8 hover:border-[#E04D75]/40 hover:text-[#2C1A2E] active:scale-[0.98]"
               }`}
             >
               <Icon className={`w-4 h-4 flex-shrink-0 ${
-                state === "correct" || state === "reveal" ? "text-emerald-400"
+                state === "correct" || state === "reveal" ? "text-pink-400"
                 : state === "wrong" ? "text-rose-400"
-                : val ? "text-emerald-500/50" : "text-rose-500/50"
+                : val ? "text-pink-500/50" : "text-rose-500/50"
               }`} />
               {label}
             </button>
@@ -624,8 +625,8 @@ function TrueFalseMCQ({ question, onAnswer, isDarkMode }) {
 
       {/* ── CASE 1: User said False (correct) → Pick the right word ── */}
       {phase === "correction" && (
-        <div className="fade-slide-up p-4 rounded-2xl border border-[#FEC545]/30 bg-[#FEC545]/5 flex flex-col gap-3">
-          <p className="text-sm font-semibold text-[#FEC545] flex items-center gap-2">
+        <div className="fade-slide-up p-4 rounded-2xl border border-[#E04D75]/30 bg-[#E04D75]/5 flex flex-col gap-3">
+          <p className="text-sm font-semibold text-[#E04D75] flex items-center gap-2">
             <ScanSearch className="w-4 h-4 flex-shrink-0" />
             You spotted the error! What is the correct word to fix it?
           </p>
@@ -680,8 +681,8 @@ function SpotAuthenticMCQ({ question, onAnswer, isDarkMode }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm font-semibold text-slate-300 px-1">{question.question}</p>
-      <p className="text-xs text-slate-400 px-1 -mt-2">Only one card is 100% authentic. The other three have subtle errors.</p>
+      <p className="text-sm font-semibold text-[#7A526A] px-1">{question.question}</p>
+      <p className="text-xs text-[#7A526A] px-1 -mt-2">Only one card is 100% authentic. The other three have subtle errors.</p>
 
       <div className="flex flex-col gap-2.5">
         {question.options.map((option, i) => (
@@ -711,6 +712,8 @@ export default function MCQSmartChecksMode({ passage, isDarkMode = false, onComp
   const [showHint, setShowHint] = useState(false);
   const [answeredCorrect, setAnsweredCorrect] = useState(null); // null | true | false
   const encouragementTimer = useRef(null);
+  const isCompletingRef = useRef(false);
+  const autoAdvanceTimerRef = useRef(null);
 
   // Build question bank from passage
   const questions = useMemo(() => {
@@ -724,15 +727,23 @@ export default function MCQSmartChecksMode({ passage, isDarkMode = false, onComp
 
   const currentQuestion = questions[questionIndex] || null;
   const totalQuestions = questions.length;
+  const isLastQuestion = questionIndex >= totalQuestions - 1;
   const progressPercent = totalQuestions > 0 ? Math.round((questionIndex / totalQuestions) * 100) : 0;
 
   const advanceToNext = useCallback(
     (lastCorrect) => {
+      if (isCompletingRef.current) return;
+      if (autoAdvanceTimerRef.current) {
+        clearTimeout(autoAdvanceTimerRef.current);
+        autoAdvanceTimerRef.current = null;
+      }
+
       setAnsweredCorrect(null);
       setShowHint(false);
 
       const nextIndex = questionIndex + 1;
-      if (nextIndex >= totalQuestions) {
+      if (nextIndex >= totalQuestions || isLastQuestion) {
+        isCompletingRef.current = true;
         const finalScore = Math.round(
           ((score + (lastCorrect ? 1 : 0)) / (totalQuestions || 1)) * 100
         );
@@ -746,7 +757,7 @@ export default function MCQSmartChecksMode({ passage, isDarkMode = false, onComp
         setQuestionIndex(nextIndex);
       }
     },
-    [questionIndex, totalQuestions, score, onComplete, passage?.title]
+    [questionIndex, totalQuestions, isLastQuestion, score, onComplete, passage?.title]
   );
 
   const handleAnswer = useCallback(
@@ -762,8 +773,9 @@ export default function MCQSmartChecksMode({ passage, isDarkMode = false, onComp
         encouragementTimer.current = setTimeout(() => setShowEncouragement(false), 2200);
       }
 
-      // Auto-advance
-      setTimeout(() => {
+      // Auto-advance with timer ref guard
+      if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = setTimeout(() => {
         advanceToNext(isCorrect);
       }, 1900);
     },
@@ -772,14 +784,18 @@ export default function MCQSmartChecksMode({ passage, isDarkMode = false, onComp
 
   const handleNext = () => {
     playTapSound();
-    advanceToNext(false);
+    if (autoAdvanceTimerRef.current) {
+      clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+    advanceToNext(answeredCorrect ?? false);
   };
 
   if (!questions.length) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 p-10 text-center">
-        <AlertTriangle className="w-8 h-8 text-[#FEC545]" />
-        <p className="text-sm text-slate-400">
+        <AlertTriangle className="w-8 h-8 text-[#E04D75]" />
+        <p className="text-sm text-[#7A526A]">
           Not enough sentences to generate MCQ questions. Please add more text (at least 3–4 sentences).
         </p>
       </div>
@@ -790,18 +806,18 @@ export default function MCQSmartChecksMode({ passage, isDarkMode = false, onComp
     <div className="w-full flex flex-col gap-5 fade-slide-up">
       {/* ── HEADER: Progress + Live Score ─────────────────────── */}
       <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between text-xs font-semibold text-slate-400">
+        <div className="flex items-center justify-between text-xs font-semibold text-[#7A526A]">
           <span className="flex items-center gap-1.5">
-            <BrainCog className="w-3.5 h-3.5 text-[#FEC545]" />
+            <BrainCog className="w-3.5 h-3.5 text-[#E04D75]" />
             Question {Math.min(questionIndex + 1, totalQuestions)} of {totalQuestions}
           </span>
-          <span className="font-mono text-[#FEC545]">
+          <span className="font-mono text-[#E04D75]">
             {score} / {questionIndex} correct
           </span>
         </div>
         <div className="w-full h-1.5 rounded-full overflow-hidden bg-white/10">
           <div
-            className="h-full bg-gradient-to-r from-[#FEC545] to-emerald-400 transition-all duration-500 rounded-full"
+            className="h-full bg-gradient-to-r from-[#E04D75] to-[#F3B2C0] transition-all duration-500 rounded-full"
             style={{ width: `${Math.max(4, progressPercent)}%` }}
           />
         </div>
@@ -810,8 +826,8 @@ export default function MCQSmartChecksMode({ passage, isDarkMode = false, onComp
       {/* ── ENCOURAGEMENT TOAST ───────────────────────────────── */}
       <div className="min-h-[36px] flex items-center justify-center">
         {showEncouragement && (
-          <div className="fade-slide-up px-5 py-2 rounded-2xl text-sm font-bold bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 flex items-center gap-2 shadow-lg">
-            <Zap className="w-4 h-4 text-emerald-400" />
+          <div className="fade-slide-up px-5 py-2 rounded-2xl text-sm font-bold bg-white border border-[#E04D75]/40 text-[#E04D75] flex items-center gap-2 shadow-lg">
+            <Zap className="w-4 h-4 text-pink-400" />
             {encouragement}
           </div>
         )}
@@ -824,7 +840,7 @@ export default function MCQSmartChecksMode({ passage, isDarkMode = false, onComp
           className={`p-6 rounded-3xl border backdrop-blur-2xl transition-all fade-slide-up ${
             isDarkMode
               ? "glass-card border-white/[0.08]"
-              : "glass-card-light border-[#FEC545]/40"
+              : "glass-card-light border-[#E04D75]/40"
           }`}
         >
           {/* Type badge */}
@@ -868,24 +884,44 @@ export default function MCQSmartChecksMode({ passage, isDarkMode = false, onComp
         </div>
       )}
 
-      {/* ── NEXT / SKIP BUTTON ────────────────────────────────── */}
+      {/* ── NEXT / SKIP / COMPLETE BUTTON ─────────────────────── */}
       <div className="flex items-center justify-end gap-3">
         {answeredCorrect === null && (
           <button
+            id="mcq-skip-finish-btn"
             onClick={handleNext}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 border border-white/10 hover:border-white/20 hover:text-slate-300 transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-[#7A526A] border border-[#F3BDCB] hover:border-[#E04D75] hover:text-[#2C1A2E] transition-all cursor-pointer"
           >
-            <ChevronsRight className="w-3.5 h-3.5" />
-            <span>Skip</span>
+            {isLastQuestion ? (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#E04D75]" />
+                <span>Finish Quiz</span>
+              </>
+            ) : (
+              <>
+                <ChevronsRight className="w-3.5 h-3.5" />
+                <span>Skip</span>
+              </>
+            )}
           </button>
         )}
         {answeredCorrect !== null && (
           <button
+            id="mcq-next-complete-btn"
             onClick={handleNext}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#FEC545] text-black hover:bg-[#FEC545]/90 transition-all cursor-pointer shadow-md"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#E04D75] text-white hover:bg-[#C83B61]/90 transition-all cursor-pointer shadow-md active:scale-95"
           >
-            <span>Next Question</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            {isLastQuestion ? (
+              <>
+                <span>Complete Quiz</span>
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              </>
+            ) : (
+              <>
+                <span>Next Question</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </>
+            )}
           </button>
         )}
       </div>

@@ -6,6 +6,8 @@ import base64
 import logging
 import tempfile
 import asyncio
+import time
+import tempfile
 from contextlib import asynccontextmanager
 from typing import Optional, Set, List, Dict, Any, Tuple, Literal
 from dotenv import load_dotenv
@@ -30,6 +32,12 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from starlette.concurrency import run_in_threadpool
 
+import asyncio
+import logging
+from fastapi import HTTPException
+from google import genai
+from google.genai import types
+from google.genai.errors import APIError
 
 # Engine imports
 from engine import (
@@ -63,7 +71,13 @@ logging.basicConfig(
 logger = logging.getLogger("recite-backend")
 limiter = Limiter(key_func=get_remote_address)
 
+
 # ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+    if origin.strip()
+]
 WHISPER_MODEL_SIZE = os.getenv("WHISPER_MODEL_SIZE", "base.en")
 WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "cpu")
 WHISPER_COMPUTE_TYPE = os.getenv("WHISPER_COMPUTE_TYPE", "int8")
@@ -73,6 +87,41 @@ MAX_CONCURRENT_INFERENCES = int(os.getenv("MAX_CONCURRENT_INFERENCES", "4"))
 # Global AI Model Holder & Concurrency Semaphore
 whisper_model: Optional[WhisperModel] = None
 inference_semaphore = asyncio.Semaphore(MAX_CONCURRENT_INFERENCES)
+
+
+# هيكل التخزين: { "ip_address": {"count": 3, "reset_time": timestamp} }
+BETA_USAGE_TRACKER = {}
+DAILY_LIMIT =  7     # الحد الأقصى للمحاولات لكل مستخدم يومياً
+WINDOW_SECONDS = 86400   # 24 ساعة
+
+
+
+def check_and_update_rate_limit(client_ip: str):
+
+    if client_ip in ["127.0.0.1", "localhost", "::1"]:
+        return
+    
+    current_time = time.time()
+    
+    if client_ip not in BETA_USAGE_TRACKER:
+        BETA_USAGE_TRACKER[client_ip] = {"count": 1, "reset_time": current_time + WINDOW_SECONDS}
+        return
+        
+    user_data = BETA_USAGE_TRACKER[client_ip]
+    
+    # إعادة التعيين عند انتهاء فترة الـ 24 ساعة
+    if current_time > user_data["reset_time"]:
+        BETA_USAGE_TRACKER[client_ip] = {"count": 1, "reset_time": current_time + WINDOW_SECONDS}
+        return
+
+    # فحص تجاوز الحد المسموح
+    if user_data["count"] >= DAILY_LIMIT:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Beta limit reached ({DAILY_LIMIT} evaluations/day). Please reach out to extend your beta access."
+        )
+
+    user_data["count"] += 1
 
 
 @asynccontextmanager
@@ -110,6 +159,7 @@ origins = [origin.strip().rstrip("/") for origin in raw_origins.split(",") if or
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
+    allow_origin_regex=r"https://.*\.vercel\.app",  # Permits all your Vercel preview builds
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
@@ -163,16 +213,224 @@ def transcribe_audio_buffer_sync(audio_bytes: bytes) -> str:
     audio_buffer = io.BytesIO(audio_bytes)
     segments, _ = whisper_model.transcribe(
         audio_buffer,
+        compression_ratio_threshold=2.4,  # Filters out hallucination loops
+        no_speech_threshold=0.6,           # Drops segments where speech confidence is low
         beam_size=1,
         best_of=1,
         language="en",
         vad_filter=True,
-        vad_parameters=dict(min_silence_duration_ms=300, speech_pad_ms=100),
+        vad_parameters=dict(min_silence_duration_ms=1000, speech_pad_ms=100),
         condition_on_previous_text=False
     )
     return " ".join([segment.text for segment in segments])
 
+logger = logging.getLogger(__name__)
 
+# Initialize client (uses GEMINI_API_KEY environment variable)
+genai_client = genai.Client()
+async def transcribe_audio_with_gemini(
+    audio_bytes: bytes, 
+    mime_type: str = "audio/wav", 
+    reference_hint: str = ""
+) -> str:
+    """
+    High-availability, ultra-low latency transcription helper.
+    Performs rapid failover (3.5s timeout) across Gemini models before
+    defaulting to local Whisper.
+    """
+    prompt = (
+        "Transcribe the following audio recording verbatim. "
+        "Do NOT autocorrect, smooth out stutters, or fill in missing words from context. "
+        "Output ONLY the exact spoken words without notes or intros."
+    )
+    
+ 
+    if not mime_type or mime_type == "application/octet-stream":
+        mime_type = "audio/wav"
+
+    # Prioritize fastest models first
+    candidate_models = [
+        "gemini-3.5-transcribe",
+        "gemini-3.5-flash-lite",
+        # "gemini-3.1-flash-lite",
+        # "gemini-1.5-flash",
+    ]
+    
+    last_error = None
+
+    for model in candidate_models:
+        try:
+            def _call_api():
+                return genai_client.models.generate_content(
+                    model=model,
+                    contents=[
+                        prompt,
+                        types.Part.from_bytes(data=audio_bytes, mime_type=mime_type),
+                    ],
+                    config=types.GenerateContentConfig(temperature=0.0)
+                )
+
+            # Strict 3.5s execution budget per API call for rapid failover
+            response = await asyncio.wait_for(
+                asyncio.to_thread(_call_api),
+                timeout=3.5
+            )
+
+            if response and response.text:
+                logger.info(f"Successfully transcribed audio using '{model}'")
+                return response.text.strip()
+
+        except asyncio.TimeoutError:
+            last_error = f"Model '{model}' timed out after 3.5s"
+            logger.warning(f"{last_error}. Switching model immediately...")
+            continue
+
+        except APIError as e:
+            last_error = f"API Error on '{model}': {e.code} - {e.message}"
+            logger.warning(f"Model '{model}' failed ({e.code}). Switching model immediately...")
+            continue
+
+        except Exception as e:
+            last_error = f"Unexpected error on '{model}': {str(e)}"
+            logger.error(last_error)
+            continue
+
+    # ── Emergency Fallback: Local Whisper Model ─────────────────────────────────
+    logger.warning("All Cloud Gemini endpoints unavailable. Failing over to local Whisper...")
+    try:
+        if 'whisper_model' in globals() and whisper_model:
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as temp_file:
+                temp_file.write(audio_bytes)
+                temp_path = temp_file.name
+
+            try:
+                def _run_whisper():
+                    segments, _ = whisper_model.transcribe(
+                        temp_path,
+                        beam_size=2,
+                        language="en",
+                        vad_filter=True,
+                        initial_prompt=f"Reference keywords: {reference_hint[:200]}" if reference_hint else None
+                    )
+                    return " ".join([segment.text for segment in segments])
+
+                local_transcript = await asyncio.to_thread(_run_whisper)
+                logger.info("Local Whisper failover transcription succeeded.")
+                return local_transcript.strip()
+            finally:
+                if os.path.exists(temp_path):
+                    os.remove(temp_path)
+    except Exception as whisper_err:
+        logger.error(f"Local Whisper failover failed: {whisper_err}")
+
+    raise HTTPException(
+        status_code=503,
+        detail=f"Transcription pipeline unavailable: {last_error}"
+    )
+
+
+@app.post(
+    "/verify-recitation/",
+    summary="Batch Recitation Verification",
+    description=(
+        "Transcribes an uploaded audio file via Gemini Flash-Lite and evaluates it locally against the reference text. "
+        "Supports 'strict', 'semantic', and 'smart' evaluation modes."
+    ),
+)
+@limiter.limit("10/minute")
+async def verify_recitation_endpoint(
+    request: Request,
+    reference_text: str = Form(...),
+    mode: Literal["strict", "semantic", "smart"] = Form("strict"),
+    file: UploadFile = File(...)
+):
+    client_ip = request.client.host
+    check_and_update_rate_limit(client_ip)
+
+
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="Invalid audio upload file.")
+
+    try:
+        audio_bytes = await file.read()
+        mime_type = file.content_type or "audio/wav"
+
+        # ── Step 1: Transcribe audio via Gemini (~1.0s - 1.5s) ──────────────
+        async with inference_semaphore:
+            raw_transcription = await transcribe_audio_with_gemini(
+                audio_bytes=audio_bytes,
+                mime_type=mime_type,
+                reference_hint=reference_text
+            )
+
+        # ── Step 1.5: Apply Learned User Corrections & Speech Aliases ──────
+        cleaned_transcription = normalize_transcript_with_aliases(raw_transcription)
+
+        # ── Step 2: Compute local token-level diff (< 0.005s CPU) ────────────
+        normalized_reference = normalize_text_advanced(reference_text, is_reference=True)
+        eval_mode = mode if mode != "smart" else "semantic"
+        session = EvaluationSession(normalized_reference, mode=eval_mode)
+        
+        healed_transcription = heal_split_compounds(session.ref_words, cleaned_transcription)
+        evaluation_results = session.evaluate_full_transport(healed_transcription)
+
+        # ── Step 3a: strict / semantic → return local token diff instantly ────
+        if mode in ("strict", "semantic"):
+            return {
+                "mode_used": mode,
+                "transcribed_text": cleaned_transcription,
+                "analysis": evaluation_results,
+                "is_smart": False,
+            }
+
+        # ── Step 3b: smart → LLM conceptual evaluation ──────────────────────
+        evaluator = get_evaluator()
+        try:
+            smart_result = await evaluator.evaluate(
+                reference_text=reference_text,
+                transcript=cleaned_transcription,
+                max_concepts=12,
+            )
+        except ValueError as exc:
+            logger.error("Configuration error in semantic evaluator: %s", exc)
+            raise HTTPException(status_code=500, detail=str(exc))
+        except RuntimeError as exc:
+            detail = str(exc)
+            logger.error("Smart mode evaluation failed: %s", detail)
+            if "Cannot connect" in detail:
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        f"Evaluator provider '{evaluator.provider_name}' is unreachable. "
+                        "Please verify your API key or local service."
+                    ),
+                )
+            raise HTTPException(status_code=500, detail=detail)
+
+        return {
+            "mode_used": "smart",
+            "transcribed_text": cleaned_transcription,
+            "analysis": evaluation_results,
+            "is_smart": True,
+            "overall_score": smart_result.overall_score,
+            "grade_label": smart_result.grade_label,
+            "feedback_summary": smart_result.feedback_summary,
+            "concepts_evaluated": [
+                c.model_dump() for c in smart_result.concepts_evaluated
+            ],
+            "missing_concepts": smart_result.missing_concepts,
+            "unexpected_insights": smart_result.unexpected_insights,
+            "eval_latency_ms": smart_result.eval_latency_ms,
+            "model_used": smart_result.model_used,
+            "provider_used": smart_result.provider_used,
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Verification pipeline failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Internal Pipeline Error: {str(e)}")
+    
 # -------------------------------------------------------------------------
 # STATEFUL SESSION CONTROLLER
 # -------------------------------------------------------------------------
@@ -320,14 +578,83 @@ class RecitationSessionHandler:
 # -------------------------------------------------------------------------
 # SECURITY & AUTH HOOKS
 # -------------------------------------------------------------------------
-async def verify_websocket_origin_and_auth(websocket: WebSocket, token: Optional[str] = Query(None)):
-    """Verifies WS origin and optional authorization tokens."""
-    origin = websocket.headers.get("origin", "")
-    if origin and not any(allowed in origin for allowed in ALLOWED_ORIGINS):
-        logger.warning(f"Unauthorized WebSocket origin rejection: {origin}")
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        return False
+async def verify_websocket_origin_and_auth(websocket: WebSocket, token: Optional[str] = None) -> bool:
+    origin = websocket.headers.get("origin")
+    
+    # Check origin against allowed origins
+    if origin:
+        is_allowed = any(allowed in origin for allowed in ALLOWED_ORIGINS) or "*" in ALLOWED_ORIGINS
+        if not is_allowed:
+            logger.warning(f"WebSocket rejected: origin '{origin}' not in ALLOWED_ORIGINS")
+            return False
+            
+    # For local live testing, allow None token
     return True
+
+
+
+
+# ---------------------
+# override:consider it correct
+# -----------------------
+
+ALIAS_FILE = "speech_aliases.json"
+SPEECH_ALIASES: Dict[str, List[str]] = {}
+
+def load_aliases():
+    global SPEECH_ALIASES
+    if os.path.exists(ALIAS_FILE):
+        try:
+            with open(ALIAS_FILE, "r", encoding="utf-8") as f:
+                SPEECH_ALIASES = json.load(f)
+        except Exception as e:
+            logger.warning(f"Could not load alias file: {e}")
+
+def save_aliases():
+    try:
+        with open(ALIAS_FILE, "w", encoding="utf-8") as f:
+            json.dump(SPEECH_ALIASES, f, indent=2)
+    except Exception as e:
+        logger.error(f"Could not save speech aliases: {e}")
+
+# Load existing overrides into memory on startup
+load_aliases()
+
+def normalize_transcript_with_aliases(raw_text: str) -> str:
+    """Replaces known acoustic mishearings with their target representation."""
+    if not raw_text or not SPEECH_ALIASES:
+        return raw_text or ""
+
+    normalized = f" {raw_text.lower()} "
+
+    for target, variations in SPEECH_ALIASES.items():
+        for variant in variations:
+            if not variant.strip():
+                continue
+            # Word-boundary replacement prevents partial word damage
+            pattern = rf"(?<=\s){re.escape(variant.strip())}(?=\s)"
+            normalized = re.sub(pattern, f" {target.strip()} ", normalized)
+
+    return " ".join(normalized.split())
+
+class OverrideRequest(BaseModel):
+    target_word: str
+    misheard_as: str
+    context: str = ""
+
+@app.post("/api/recitation/override")
+async def register_word_override(payload: OverrideRequest):
+    target = payload.target_word.strip().lower()
+    spoken = payload.misheard_as.strip().lower()
+
+    if target and spoken and target != spoken:
+        if target not in SPEECH_ALIASES:
+            SPEECH_ALIASES[target] = []
+        if spoken not in SPEECH_ALIASES[target]:
+            SPEECH_ALIASES[target].append(spoken)
+            save_aliases()
+
+    return {"status": "success", "learned": {target: SPEECH_ALIASES.get(target, [])}}
 
 
 # -------------------------------------------------------------------------
@@ -335,18 +662,38 @@ async def verify_websocket_origin_and_auth(websocket: WebSocket, token: Optional
 # -------------------------------------------------------------------------
 @app.websocket("/live-recitation")
 async def live_recitation_websocket(websocket: WebSocket, token: Optional[str] = Query(None)):
+    client_ip = websocket.client.host
+    print(f"\n[WS Incoming] Origin: {websocket.headers.get('origin')} | Token: {token}")
+
+    # 1. التحقق من الأصل والمصادقة
     is_valid = await verify_websocket_origin_and_auth(websocket, token)
+    print(f"[WS DEBUG] verify_websocket_origin_and_auth returned: {is_valid}")
+
     if not is_valid:
+        print("[WS DEBUG] Handshake REJECTED by verify_websocket_origin_and_auth")
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
+    # 2. فحص استهلاك الـ IP اليومي (Rate Limit) قبل قبول الاتصال
+    try:
+        check_and_update_rate_limit(client_ip)
+    except HTTPException:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Daily beta limit reached")
+        return
+
+    # 3. قبول الاتصال لمرة واحدة فقط
     await websocket.accept()
+    print("[WS DEBUG] Handshake ACCEPTED successfully\n")
+
     session_handler: Optional[RecitationSessionHandler] = None
 
     try:
-        # Step 1: Handshake & Initialization Frame
+        # ---------------------------------------------------------------------
+        # الخطوة 1: استقبال رسالة التهيئة لمرة واحدة فقط (بدون Loop)
+        # ---------------------------------------------------------------------
         init_message = await websocket.receive()
         raw_json = {}
-        
+
         if "text" in init_message and init_message["text"]:
             raw_json = json.loads(init_message["text"])
         elif "bytes" in init_message and init_message["bytes"]:
@@ -372,8 +719,22 @@ async def live_recitation_websocket(websocket: WebSocket, token: Optional[str] =
             "session_score": 100
         })
 
-        # Step 2: Streaming Event Loop
+        # ---------------------------------------------------------------------
+        # الخطوة 2: حلقة البث المباشر المستمرة (مع فحص سقف الـ 90 ثانية)
+        # ---------------------------------------------------------------------
+        MAX_LIVE_SESSION_SECONDS = 90
+        session_start_time = time.time()
+
         while True:
+            # فحص انتهاء مدة الجلسة الحالية
+            if time.time() - session_start_time > MAX_LIVE_SESSION_SECONDS:
+                await websocket.send_json({
+                    "status": "limit_reached",
+                    "message": "Live session limit reached (90s). Save your attempt."
+                })
+                await websocket.close(code=status.WS_1000_NORMAL_CLOSURE)
+                break
+
             message = await websocket.receive()
 
             # Case A: Binary Audio Frame
@@ -383,7 +744,7 @@ async def live_recitation_websocket(websocket: WebSocket, token: Optional[str] =
                     logger.warning("Rejected oversized audio binary chunk.")
                     await websocket.send_json({"status": "error", "message": "Audio chunk size exceeds server limit."})
                     continue
-                
+
                 try:
                     async with inference_semaphore:
                         spoken_chunk = await asyncio.to_thread(transcribe_audio_buffer_sync, audio_bytes)
@@ -395,7 +756,7 @@ async def live_recitation_websocket(websocket: WebSocket, token: Optional[str] =
                     logger.error(f"Binary chunk transcription error: {e}")
                 continue
 
-            # Case B: Text / JSON Frame
+            # Case B: Text / JSON Frame (Actions: Hint, Reveal, Terminate, Audio/Text Stream)
             if "text" in message and message["text"]:
                 try:
                     raw_data = json.loads(message["text"])
@@ -450,7 +811,6 @@ async def live_recitation_websocket(websocket: WebSocket, token: Optional[str] =
         except Exception:
             pass
 
-
 # -------------------------------------------------------------------------
 # HTTP BATCH VERIFICATION ENDPOINT
 # -------------------------------------------------------------------------
@@ -458,7 +818,7 @@ async def live_recitation_websocket(websocket: WebSocket, token: Optional[str] =
     "/verify-recitation/",
     summary="Batch Recitation Verification",
     description=(
-        "Transcribes an uploaded audio file via Whisper and evaluates it against the reference text. "
+        "Transcribes an uploaded audio file via Gemini 3.6 Flash and evaluates it against the reference text. "
         "Supports three evaluation modes: 'strict' (verbatim), 'semantic' (embedding cosine), "
         "and 'smart' (deep conceptual LLM evaluation via Qwen2.5-3B / Ollama)."
     ),
@@ -470,46 +830,41 @@ async def verify_recitation_endpoint(
     mode: Literal["strict", "semantic", "smart"] = Form("strict"),
     file: UploadFile = File(...)
 ):
+    client_ip = request.client.host
+    check_and_update_rate_limit(client_ip)
+
     if not file.filename:
         raise HTTPException(status_code=400, detail="Invalid audio upload file.")
 
-    suffix = os.path.splitext(file.filename)[1] or ".tmp"
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temp_file:
-        temp_file_path = temp_file.name
-        content = await file.read()
-        temp_file.write(content)
-
     try:
-        # ── Step 1: Transcribe audio via Whisper (all modes) ────────────────
-        def _transcribe_file():
-            if not whisper_model:
-                raise RuntimeError("Whisper model uninitialized.")
-            segments, _ = whisper_model.transcribe(
-                temp_file_path,
-                beam_size=2,
-                language="en",
-                vad_filter=True,
-                vad_parameters=dict(min_silence_duration_ms=800, speech_pad_ms=300),
-                no_repeat_ngram_size=2
-            )
-            return " ".join([segment.text for segment in segments])
+        # Read audio payload directly into memory (No temp file needed)
+        audio_bytes = await file.read()
+        mime_type = file.content_type or "audio/wav"
 
+        # ── Step 1: Transcribe audio via Gemini 2.5 Flash ────────────────────
         async with inference_semaphore:
-            raw_transcription = await asyncio.to_thread(_transcribe_file)
+            raw_transcription = await transcribe_audio_with_gemini(
+                audio_bytes=audio_bytes,
+                mime_type=mime_type,
+                reference_hint=reference_text,  # Primes model on technical vocabulary
+            )
 
-        # ── Step 2: Always compute token-level diff (used by strict/semantic
-        #            directly, and as a fallback diff for smart mode) ─────────
+        # ── Step 1.5: Apply Learned User Corrections & Speech Aliases ──────
+        cleaned_transcription = normalize_transcript_with_aliases(raw_transcription)
+
+        # ── Step 2: Compute token-level diff ────────────────────────────────
         normalized_reference = normalize_text_advanced(reference_text, is_reference=True)
-        eval_mode = mode if mode != "smart" else "semantic"  # use semantic engine as diff baseline
+        eval_mode = mode if mode != "smart" else "semantic"  # fallback engine for smart mode diff
         session = EvaluationSession(normalized_reference, mode=eval_mode)
-        healed_transcription = heal_split_compounds(session.ref_words, raw_transcription)
+        
+        healed_transcription = heal_split_compounds(session.ref_words, cleaned_transcription)
         evaluation_results = session.evaluate_full_transport(healed_transcription)
 
-        # ── Step 3a: strict / semantic → return classic token diff ──────────
+        # ── Step 3a: strict / semantic → return token diff ──────────────────
         if mode in ("strict", "semantic"):
             return {
                 "mode_used": mode,
-                "transcribed_text": raw_transcription,
+                "transcribed_text": cleaned_transcription,
                 "analysis": evaluation_results,
                 "is_smart": False,
             }
@@ -519,7 +874,7 @@ async def verify_recitation_endpoint(
         try:
             smart_result = await evaluator.evaluate(
                 reference_text=reference_text,
-                transcript=raw_transcription,
+                transcript=cleaned_transcription,
                 max_concepts=12,
             )
         except ValueError as exc:
@@ -540,11 +895,9 @@ async def verify_recitation_endpoint(
 
         return {
             "mode_used": "smart",
-            "transcribed_text": raw_transcription,
-            # Fallback token diff for optional diff rendering in the UI
+            "transcribed_text": cleaned_transcription,
             "analysis": evaluation_results,
             "is_smart": True,
-            # LLM evaluation fields
             "overall_score": smart_result.overall_score,
             "grade_label": smart_result.grade_label,
             "feedback_summary": smart_result.feedback_summary,
@@ -563,10 +916,6 @@ async def verify_recitation_endpoint(
     except Exception as e:
         logger.error(f"Verification pipeline failed: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Internal Pipeline Error: {str(e)}")
-    finally:
-        if os.path.exists(temp_file_path):
-            os.remove(temp_file_path)
-
 
 # -------------------------------------------------------------------------
 # HTTP DOCUMENT REFERENCE TEXT EXTRACTION ENDPOINT ($0 LOCAL OCR / PDF / DOCX / TXT / MD)
@@ -716,7 +1065,7 @@ class SemanticEvalRequest(BaseModel):
     summary="Semantic Recitation Evaluation (Production-Grade Multi-Provider)",
     description=(
         "Grades a student's oral recitation transcript against reference concepts "
-        "using a cloud LLM (Google Gemini 2.5 Flash by default) with local Ollama fallback support. "
+        "using a cloud LLM (Google Gemini 3.6 Flash by default) with local Ollama fallback support. "
         "Evaluates conceptual understanding, not verbatim matching. "
         "See GET /semantic-health/ for provider status."
     ),
@@ -727,7 +1076,7 @@ async def evaluate_semantic_endpoint(payload: SemanticEvalRequest):
     POST /evaluate-semantic/
 
     Evaluates the student's recitation transcript against the reference text
-    using Google Gemini 2.5 Flash (or configured provider).
+    using Google Gemini 3.6 Flash (or configured provider).
 
     Returns a structured SemanticEvalResult with per-concept breakdown,
     calibrated overall score (0–100), grade label, and actionable feedback.

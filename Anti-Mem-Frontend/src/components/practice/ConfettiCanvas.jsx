@@ -21,7 +21,7 @@ export default function ConfettiCanvas({ active = true, durationMs = 4000 }) {
     resize();
     window.addEventListener("resize", resize);
 
-    const colors = ["#FEC545", "#10B981", "#3B82F6", "#EC4899", "#8B5CF6", "#F59E0B", "#FFFFFF"];
+    const colors = ["#E04D75", "#F3B2C0", "#8A245C", "#C83B61", "#F3BDCB", "#FCE7EC"];
     const particleCount = 90;
     const particles = Array.from({ length: particleCount }, () => ({
       x: canvas.width * (0.2 + Math.random() * 0.6),

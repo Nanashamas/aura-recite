@@ -5,8 +5,14 @@ import React, { useState, useEffect, useRef } from "react";
 import AudioRecorder from "@/components/AudioRecorder";
 import GradingCanvas from "@/components/GradingCanvas";
 import PracticeArena from "@/components/practice/PracticeArena";
+import CameraCaptureModal from "@/components/CameraCaptureModal";
 import useVerifyRecitation from "@/hooks/useVerifyRecitation";
 import useExtractDocument from "@/hooks/useExtractDocument";
+import FeedbackWidget from "@/components/FeedbackWidget";
+import OnboardingTour, { TOUR_STORAGE_KEY } from "@/components/OnboardingTour";
+import Tooltip from "@/components/Tooltip";
+import { playTapSound } from "@/lib/soundFx";
+import { Camera, ArrowLeft, ArrowRight, ChevronRight, RotateCcw } from "lucide-react";
 
 export default function Home() {
   const [referenceText, setReferenceText] = useState("");
@@ -16,8 +22,9 @@ export default function Home() {
   const [isBatchRecording, setIsBatchRecording] = useState(false);
   const [duration, setDuration] = useState(0);
 
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [isDarkMode, setIsDarkMode] = useState(false);
   const [loadingStep, setLoadingStep] = useState(0);
+  const [isTourOpen, setIsTourOpen] = useState(false);
 
   const [experienceMode, setExperienceMode] = useState("batch");
   const [isLiveActive, setIsLiveActive] = useState(false);
@@ -35,6 +42,7 @@ export default function Home() {
 
   // Upload Modal & Multi-Image States
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showCameraModal, setShowCameraModal] = useState(false);
   const [uploadTab, setUploadTab] = useState("single"); // "single" or "multi"
   const [page1File, setPage1File] = useState(null);
   const [page1Preview, setPage1Preview] = useState(null);
@@ -207,10 +215,10 @@ export default function Home() {
 
   const nonEnglishRegex = /[^\P{L}\p{Script=Latin}]/u;
   const inputLanguageError = !referenceText.trim()
-  ? ""
-  : nonEnglishRegex.test(referenceText)
-  ? "Please input English text only."
-  : "";
+    ? ""
+    : nonEnglishRegex.test(referenceText)
+      ? "Please input English text only."
+      : "";
 
   useEffect(() => {
     let interval;
@@ -230,6 +238,22 @@ export default function Home() {
       }
       stopVoiceCapture();
     };
+  }, []);
+
+  // ── ONBOARDING TOUR AUTO-LAUNCH (1-SECOND DELAY ON FIRST VISIT) ──
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const hasCompleted = localStorage.getItem(TOUR_STORAGE_KEY);
+      if (!hasCompleted) {
+        const timer = setTimeout(() => {
+          setIsTourOpen(true);
+        }, 1000);
+        return () => clearTimeout(timer);
+      }
+    } catch (err) {
+      console.warn("Tour storage check error:", err);
+    }
   }, []);
 
   // --- Audio Recording Logic (Single Click) ---
@@ -412,20 +436,20 @@ export default function Home() {
   //   }
   // };
   const handleTimeUpdate = () => {
-  if (!audioRef.current) return;
+    if (!audioRef.current) return;
 
-  const totalDuration =
-    Number.isFinite(audioRef.current.duration) && audioRef.current.duration > 0
-      ? audioRef.current.duration
-      : recordTime;
+    const totalDuration =
+      Number.isFinite(audioRef.current.duration) && audioRef.current.duration > 0
+        ? audioRef.current.duration
+        : recordTime;
 
-  if (totalDuration > 0) {
-    const progress = (audioRef.current.currentTime / totalDuration) * 100;
-    setPlaybackProgress(Math.min(100, Math.max(0, progress)));
-  } else {
-    setPlaybackProgress(0);
-  }
-};
+    if (totalDuration > 0) {
+      const progress = (audioRef.current.currentTime / totalDuration) * 100;
+      setPlaybackProgress(Math.min(100, Math.max(0, progress)));
+    } else {
+      setPlaybackProgress(0);
+    }
+  };
 
   const handleAudioEnd = () => {
     setIsPlaying(false);
@@ -439,14 +463,14 @@ export default function Home() {
     setPlaybackSpeed(nextSpeed);
   };
 
- const formatTime = (seconds) => {
-  if (!seconds || !Number.isFinite(seconds)) return "00:00";
-  const m = Math.floor(seconds / 60).toString().padStart(2, "0");
-  const s = Math.floor(seconds % 60).toString().padStart(2, "0");
-  return `${m}:${s}`;
-};
+  const formatTime = (seconds) => {
+    if (!seconds || !Number.isFinite(seconds)) return "00:00";
+    const m = Math.floor(seconds / 60).toString().padStart(2, "0");
+    const s = Math.floor(seconds % 60).toString().padStart(2, "0");
+    return `${m}:${s}`;
+  };
 
-  function stopVoiceCapture  () {
+  function stopVoiceCapture() {
     if (recognitionRef.current) {
       recognitionRef.current.onend = null;
       recognitionRef.current.onerror = null;
@@ -578,9 +602,10 @@ export default function Home() {
       setRevealMessage("");
       setIsTextHidden(true);
 
-      const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+      const apiBase = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/+$/, "");
       const wsBase = apiBase.replace(/^http/, "ws");
       const wsUrl = `${wsBase}/live-recitation`;
+      console.log("Attempting WebSocket connection to:", wsUrl);
       const ws = new WebSocket(wsUrl);
       socketRef.current = ws;
 
@@ -742,7 +767,7 @@ export default function Home() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col relative overflow-hidden transition-colors duration-500 ${isDarkMode ? "bg-[#08090f] text-slate-100" : "bg-[#F8F9FA] text-black"
+      className={`h-screen max-h-[100dvh] flex flex-col relative overflow-hidden transition-colors duration-500 ${isDarkMode ? "bg-[#1A0D14] text-[#FCE7EC]" : "bg-[#FCE7EC] text-[#2C1A2E]"
         }`}
       style={{ fontFamily: "'Geist', 'Inter', system-ui, sans-serif" }}
     >
@@ -751,216 +776,264 @@ export default function Home() {
         <div className="ambient-bg">
           <div
             className="ambient-orb ambient-orb-1"
-            style={{ background: "radial-gradient(circle, rgba(254,197,229,0.12) 0%, transparent 70%)" }}
+            style={{ background: "radial-gradient(circle, rgba(224,77,117,0.18) 0%, transparent 70%)" }}
           />
           <div
             className="ambient-orb ambient-orb-2"
-            style={{ background: "radial-gradient(circle, rgba(169,171,175,0.08) 0%, transparent 70%)" }}
+            style={{ background: "radial-gradient(circle, rgba(243,178,192,0.12) 0%, transparent 70%)" }}
           />
           <div
             className="ambient-orb ambient-orb-3"
-            style={{ background: "radial-gradient(circle, rgba(254,197,229,0.08) 0%, transparent 70%)" }}
+            style={{ background: "radial-gradient(circle, rgba(138,36,92,0.14) 0%, transparent 70%)" }}
           />
         </div>
       )}
 
       {/* ── TOP NAVIGATION BAR ──────────────────────────────────── */}
       <header
-        className={`relative z-20 w-full px-6 py-3.5 flex items-center justify-between border-b transition-all duration-300 ${isDarkMode
-          ? "border-white/[0.06] bg-[#08090f]/75 backdrop-blur-2xl"
-          : "border-[#FEC545]/30 bg-white/75 backdrop-blur-2xl"
+        className={`shrink-0 relative z-30 w-full px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-y-2 gap-x-2 transition-all duration-300 ${isDarkMode
+          ? "border-b border-[#E04D75]/[0.12] bg-[#1A0D14]/80 backdrop-blur-2xl"
+          : "bg-transparent"
           }`}
       >
-        {/* Logo */}
-        <div className="flex items-center justify-center px-4">
-          <a className="flex items-center justify-center transition-transform active:scale-95">
-            <img
-              src="/LOGO1.png"
-              alt="AURA RECITE Logo"
-              className="h-6 md:h-8 w-auto mix-blend-screen object-contain"
-            />
-          </a>
+        {/* Logo & How It Works Walkthrough Trigger */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 sm:w-6 sm:h-6 md:w-7 md:h-7 text-[#E04D75]" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
+          </svg>
+          <span className="text-[#2C1A2E] font-extrabold tracking-wider text-sm sm:text-base md:text-lg">AURA RECITE</span>
+
+          {/* Re-accessible "How It Works" Header Trigger */}
+          <button
+            id="how-it-works-btn"
+            type="button"
+            onClick={() => {
+              playTapSound();
+              if (experienceMode === "practice") {
+                setExperienceMode("batch");
+              }
+              setIsTourOpen(true);
+            }}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer ${isDarkMode
+              ? "bg-[#2C1A2E]/80 border-[#E04D75]/40 text-[#F3B2C0] hover:bg-[#E04D75]/25 hover:text-white"
+              : "bg-white/80 border-[#F3BDCB] text-[#7A526A] hover:bg-[#FCE7EC] hover:text-[#E04D75] shadow-xs"
+              }`}
+            title="How it works - Restart Walkthrough"
+          >
+            <span className="hidden sm:inline">How it works</span>
+            <span className="w-4 h-4 rounded-full bg-[#E04D75] text-white flex items-center justify-center text-[10px] font-bold leading-none">?</span>
+          </button>
         </div>
 
         {/* Right: Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {/* Mode Switcher */}
           <div
-            className={`flex items-center p-1 rounded-xl gap-0.5 ${isDarkMode
-              ? "bg-white/[0.04] border border-white/[0.06]"
-              : "bg-black/[0.04] border border-[#FEC545]/30"
-              }`}
+            id="tour-step-navigation-modes"
+            className="flex items-center p-0.5 sm:p-1 rounded-full gap-0.5 bg-white/80 backdrop-blur-md border border-[#F3BDCB] shadow-xs"
           >
-            <button
-              id="mode-batch-btn"
-              onClick={() => {
-                setExperienceMode("batch");
-                if (isLiveActive) handleToggleLiveAssistant();
-              }}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 ${experienceMode === "batch"
-                ? "bg-[#FEC545] text-black shadow-sm font-bold"
-                : isDarkMode
-                  ? "text-[#FEC545] hover:text-slate-300"
-                  : "text-[#FEC545] hover:text-black"
-                }`}
-            >
-              Batch
-            </button>
-            <button
-              id="mode-live-btn"
-              onClick={() => setExperienceMode("live")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center gap-1.5 ${experienceMode === "live"
-                ? "bg-[#FEC545] text-black shadow-sm font-bold"
-                : isDarkMode
-                  ? "text-[#FEC545] hover:text-slate-300"
-                  : "text-[#FEC545] hover:text-black"
-                }`}
-            >
-              {isLiveActive && (
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping flex-shrink-0" />
-              )}
-              Live
-            </button>
-            <button
-              id="mode-practice-btn"
-              onClick={() => {
-                setExperienceMode("practice");
-                if (isLiveActive) handleToggleLiveAssistant();
-              }}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center gap-1.5 ${experienceMode === "practice"
-                ? "bg-[#FEC545] text-black shadow-sm font-bold"
-                : isDarkMode
-                  ? "text-[#FEC545] hover:text-slate-300"
-                  : "text-[#FEC545] hover:text-black"
-                }`}
-            >
+            <Tooltip text="Full recitation grading after recording" position="bottom">
+              <button
+                id="mode-batch-btn"
+                onClick={() => {
+                  setExperienceMode("batch");
+                  if (isLiveActive) handleToggleLiveAssistant();
+                }}
+                className={`px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all duration-200 cursor-pointer ${experienceMode === "batch"
+                  ? "bg-[#E04D75] text-white shadow-sm"
+                  : isDarkMode
+                    ? "text-[#F3B2C0] hover:text-white"
+                    : "text-[#7A526A] hover:text-[#2C1A2E]"
+                  }`}
+              >
+                Batch
+              </button>
+            </Tooltip>
 
-              <span>Practice & Quiz</span>
-            </button>
+            <Tooltip text="Real-time acoustic feedback as you speak" position="bottom">
+              <button
+                id="mode-live-btn"
+                onClick={() => setExperienceMode("live")}
+                className={`px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all duration-200 flex items-center gap-1 sm:gap-1.5 cursor-pointer ${experienceMode === "live"
+                  ? "bg-[#E04D75] text-white shadow-sm"
+                  : isDarkMode
+                    ? "text-[#F3B2C0] hover:text-white"
+                    : "text-[#7A526A] hover:text-[#2C1A2E]"
+                  }`}
+              >
+                {isLiveActive && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping flex-shrink-0" />
+                )}
+                Live
+              </button>
+            </Tooltip>
+
+            <Tooltip text="Sentence puzzles & recall games" position="bottom">
+              <button
+                id="mode-practice-btn"
+                onClick={() => {
+                  setExperienceMode("practice");
+                  if (isLiveActive) handleToggleLiveAssistant();
+                }}
+                className={`px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all duration-200 flex items-center gap-1 sm:gap-1.5 cursor-pointer ${experienceMode === "practice"
+                  ? "bg-[#E04D75] text-white shadow-sm"
+                  : isDarkMode
+                    ? "text-[#F3B2C0] hover:text-white"
+                    : "text-[#7A526A] hover:text-[#2C1A2E]"
+                  }`}
+              >
+                <span>Practice</span>
+              </button>
+            </Tooltip>
           </div>
-
-          {/* Dark/Light toggle */}
-          <button
-            id="theme-toggle-btn"
-            onClick={() => setIsDarkMode(!isDarkMode)}
-            className={`p-2 rounded-xl transition-all duration-200 border ${isDarkMode
-              ? "border-white/[0.07] text-[#FEC545] hover:text-slate-300 hover:bg-white/[0.05]"
-              : "border-[#FEC545]/40 text-[#FEC545] hover:text-black hover:bg-black/[0.04]"
-              }`}
-          >
-            {isDarkMode ? (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth={2}
-                stroke="currentColor"
-                className="w-4 h-4"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z"
-                />
-              </svg>
-            ) : (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth={2}
-                stroke="currentColor"
-                className="w-4 h-4"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z"
-                />
-              </svg>
-            )}
-          </button>
         </div>
       </header>
 
+      {/* ── GLOBAL BREADCRUMB & BACK NAVIGATION ────────────────── */}
+      <div className="shrink-0 z-20 w-full px-3 sm:px-6 py-1.5 flex items-center justify-center">
+        <div className="w-full max-w-2xl sm:max-w-3xl flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2">
+            {experienceMode === "practice" ? (
+              <button
+                id="nav-back-to-batch-btn"
+                onClick={() => setExperienceMode("batch")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${isDarkMode
+                  ? "bg-[#2C1A2E]/80 border-[#E04D75]/30 text-[#F3B2C0] hover:bg-[#E04D75]/20"
+                  : "bg-white/80 border-[#F3BDCB] text-[#7A526A] hover:text-[#2C1A2E] hover:bg-white shadow-xs"
+                  }`}
+                title="Return to Recitation"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Reciter</span>
+              </button>
+            ) : experienceMode === "live" ? (
+              <button
+                id="nav-back-to-batch-from-live-btn"
+                onClick={() => {
+                  if (isLiveActive) handleToggleLiveAssistant();
+                  setExperienceMode("batch");
+                }}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${isDarkMode
+                  ? "bg-[#2C1A2E]/80 border-[#E04D75]/30 text-[#F3B2C0] hover:bg-[#E04D75]/20"
+                  : "bg-white/80 border-[#F3BDCB] text-[#7A526A] hover:text-[#2C1A2E] hover:bg-white shadow-xs"
+                  }`}
+                title="Return to Standard Reciter"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Batch Mode</span>
+              </button>
+            ) : hasEvaluation && !isLoading ? (
+              <button
+                id="nav-back-to-new-recitation-btn"
+                onClick={cancelVerification}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${isDarkMode
+                  ? "bg-[#2C1A2E]/80 border-[#E04D75]/30 text-[#F3B2C0] hover:bg-[#E04D75]/20"
+                  : "bg-white/80 border-[#F3BDCB] text-[#7A526A] hover:text-[#2C1A2E] hover:bg-white shadow-xs"
+                  }`}
+                title="Clear current evaluation and recite again"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Reciter</span>
+              </button>
+            ) : null}
+
+            {/* Breadcrumb Trail
+            <div className="flex items-center gap-1.5 text-[11px] text-[#7A526A] font-medium">
+              <span
+                onClick={() => {
+                  if (isLiveActive) handleToggleLiveAssistant();
+                  setExperienceMode("batch");
+                }}
+                className="hover:text-[#E04D75] cursor-pointer"
+              >
+                Recitation
+              </span>
+              <span>/</span>
+              {experienceMode === "practice" ? (
+                <span className="font-bold text-[#E04D75]">Practice &amp; Quiz Arena</span>
+              ) : experienceMode === "live" ? (
+                <span className="font-bold text-[#E04D75]">Live Voice Assistant</span>
+              ) : hasEvaluation ? (
+                <span className="font-bold text-[#E04D75]">Evaluation Report</span>
+              ) : (
+                <span className="font-bold text-[#2C1A2E] dark:text-[#FCE7EC]">Standard Mode</span>
+              )}
+            </div> */}
+          </div>
+
+          {hasEvaluation && experienceMode === "batch" && !isLoading && (
+            <button
+              onClick={cancelVerification}
+              className="text-[11px] text-[#E04D75] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+              title="Reset evaluation and record another take"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span className="hidden sm:inline">New Take</span>
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* ── MAIN CONTENT ────────────────────────────────────────── */}
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-between px-4 py-6 min-h-0">
-        <div className="w-full max-w-2xl flex-1 flex flex-col justify-between gap-6">
+      <main className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-between px-3 sm:px-6 md:px-8 py-1.5 overflow-hidden w-full">
+        <div className="w-full max-w-2xl sm:max-w-3xl flex-1 min-h-0 flex flex-col justify-between gap-2.5">
           {experienceMode === "practice" ? (
-            <PracticeArena
-              referenceText={referenceText}
-              setReferenceText={setReferenceText}
-              isDarkMode={isDarkMode}
-            />
+            <div className="flex-1 min-h-0 w-full overflow-y-auto overscroll-contain pr-1 custom-scrollbar">
+              <PracticeArena
+                referenceText={referenceText}
+                setReferenceText={setReferenceText}
+                isDarkMode={isDarkMode}
+                onBackToRecitation={() => setExperienceMode("batch")}
+              />
+            </div>
           ) : (
             <>
-              {/* ══ TOP SECTION: EVALUATION / WELCOME ══════════════════ */}
-              <div className="flex-1 flex flex-col items-center justify-center w-full">
+              {/* ══ TOP SECTION: EVALUATION / WELCOME (INDEPENDENT SCROLL CONTAINER) ══════════ */}
+              <div className="flex-1 min-h-0 w-full overflow-y-auto overscroll-contain pr-1 custom-scrollbar flex flex-col max-h-[45vh] sm:max-h-[60vh]">
                 {/* WELCOME STATE */}
                 {isWelcomeState && (
                   <div
-                    className={`w-full rounded-2xl flex flex-col items-center justify-center py-14 px-8 text-center fade-slide-up backdrop-blur-2xl ${isDarkMode ? "glass-card" : "glass-card-light"
+                    className={`w-full rounded-3xl flex flex-col items-center justify-center py-10 sm:py-14 px-6 sm:px-8 text-center fade-slide-up ${isDarkMode ? "glass-card backdrop-blur-2xl" : "bg-white border border-[#F3BDCB] shadow-sm"
                       }`}
-                    style={{
-                      background: isDarkMode ? "rgba(18, 20, 36, 0.45)" : "rgba(255, 255, 255, 0.8)",
-                      border: isDarkMode ? "1px solid rgba(254, 197, 69, 0.25)" : "1px solid rgba(254, 197, 69, 0.6)",
-                    }}
+                    style={isDarkMode ? {
+                      background: "rgba(26, 13, 20, 0.50)",
+                      border: "1px solid rgba(224, 77, 117, 0.22)",
+                    } : undefined}
                   >
-                    <div className="relative mb-6">
-                      <div
-                        className="w-16 h-16 rounded-2xl flex items-center justify-center"
-                        style={{
-                          background: isDarkMode ? "rgba(254,197,69,0.15)" : "#FEC545",
-                          border: "1px solid #FEC545",
-                        }}
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          strokeWidth={1.5}
-                          stroke="currentColor"
-                          className={`w-8 h-8 ${isDarkMode ? "text-[#FEC545]" : "text-black"}`}
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z"
-                          />
-                        </svg>
-                      </div>
-                      <div
-                        className="absolute inset-0 rounded-2xl opacity-40"
-                        style={{ boxShadow: "0 0 32px rgba(254,197,69,0.3)" }}
-                      />
+                    
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FCE7EC] border border-[#F3BDCB] text-[#E04D75] text-xs font-semibold mb-3">
+                      🎀 Pink October For Her
+                    </div>
+
+                    <div>
+                  
+  
                     </div>
 
                     <h2
-                      className={`text-xl font-semibold mb-2 ${isDarkMode ? "text-slate-100" : "text-black"
+                      className={`text-xl sm:text-2xl md:text-3xl font-bold mb-2 ${isDarkMode ? "text-[#FCE7EC]" : "text-[#2C1A2E]"
                         }`}
                     >
                       Ready to Evaluate Your Recitation
                     </h2>
                     <p
-                      className="shimmer-text text-sm font-medium mb-6 max-w-sm leading-relaxed"
-                      style={{
-                        backgroundImage: isDarkMode
-                          ? "linear-gradient(90deg, #94a3b8 0%, #FEC545 50%, #94a3b8 100%)"
-                          : "linear-gradient(90deg, #FEC545 0%, #d97706 50%, #FEC545 100%)",
+                      className={`text-sm leading-relaxed max-w-lg mx-auto mb-6 ${isDarkMode ? "shimmer-text font-medium" : "text-[#7A526A]"}`}
+                      style={isDarkMode ? {
+                        backgroundImage: "linear-gradient(90deg, #F3B2C0 0%, #E04D75 50%, #F3B2C0 100%)",
                         backgroundSize: "200% auto",
                         WebkitBackgroundClip: "text",
                         WebkitTextFillColor: "transparent",
-                      }}
+                      } : undefined}
                     >
-                      Enter reference text below or upload a Word, PDF, Text, or Image file — then recite aloud for real-time acoustic grading.
+                      Enter reference text below or upload a Word, PDF, Text, or Image file — then tap the mic to start recitation for real-time grading.
                     </p>
 
-                    {/* Feature chips */}
+                    {/* Feature chips
                     <div className="flex flex-wrap justify-center gap-3">
                       {[
                         {
                           icon: (
-                            <svg className="w-3.5 h-3.5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                            <svg className="w-3.5 h-3.5 text-[#E04D75]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
                             </svg>
                           ),
@@ -968,7 +1041,7 @@ export default function Home() {
                         },
                         {
                           icon: (
-                            <svg className="w-3.5 h-3.5 text-[#FEC545]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                            <svg className="w-3.5 h-3.5 text-[#E04D75]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                           ),
@@ -976,7 +1049,7 @@ export default function Home() {
                         },
                         {
                           icon: (
-                            <svg className="w-3.5 h-3.5 text-[#FEC545]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                            <svg className="w-3.5 h-3.5 text-[#E04D75]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
                             </svg>
                           ),
@@ -985,66 +1058,86 @@ export default function Home() {
                       ].map((chip) => (
                         <span
                           key={chip.label}
-                          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-semibold border shadow-sm transition-all duration-300 ${isDarkMode
-                            ? "bg-white/[0.04] border-white/[0.08] text-slate-300 hover:bg-white/[0.08] backdrop-blur-md"
-                            : "bg-white/90 border-[#FEC545]/40 text-black hover:bg-slate-50 backdrop-blur-md"
+                          className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium border transition-all duration-300 ${isDarkMode
+                            ? "bg-[#E04D75]/[0.07] border-[#E04D75]/[0.20] text-[#F3B2C0] hover:bg-[#E04D75]/[0.14] backdrop-blur-md"
+                            : "bg-[#FCE7EC] border-[#F3BDCB] text-[#2C1A2E]"
                             }`}
                         >
                           {chip.icon}
                           {chip.label}
                         </span>
                       ))}
-                    </div>
+                    </div> */}
 
                     {/* Practice & Quiz Arena Direct CTA */}
-                    <button
-                      id="welcome-launch-practice-btn"
-                      onClick={() => setExperienceMode("practice")}
-                      className={`mt-6 w-full max-w-md py-3 px-5 rounded-2xl font-bold text-xs transition-all flex items-center justify-between border shadow-lg transform hover:-translate-y-0.5 active:translate-y-0 active:scale-98 cursor-pointer ${isDarkMode
-                        ? "bg-gradient-to-r from-[#FEC545]/20 via-[#FEC545]/10 to-amber-500/5 border-[#FEC545]/40 text-[#FEC545] hover:border-[#FEC545] hover:shadow-[0_0_25px_rgba(254,197,69,0.2)]"
-                        : "bg-[#FEC545]/20 border-[#FEC545]/60 text-black hover:bg-[#FEC545]/30"
+                    <div
+                      id="tour-step-practice-banner"
+                      className={`mt-6 w-full max-w-md p-4 rounded-2xl flex items-center justify-between border ${isDarkMode
+                        ? "bg-gradient-to-r from-[#E04D75]/20 via-[#E04D75]/10 to-[#8A245C]/05 border-[#E04D75]/40 text-[#F3B2C0]"
+                        : "bg-[#FCE7EC] border-[#F3BDCB]"
                         }`}
                     >
-                      <div className="flex items-center gap-2.5">
-
-                        <div className="text-left">
-                          <div className="font-extrabold text-xs">Practice & Quiz Arena</div>
-                          <div className="text-[10px] opacity-75 font-normal">Word Bank Assembly & 3-Step Disappearing Recitation</div>
-                        </div>
+                      <div className="text-left">
+                        <div className={`font-bold text-sm ${isDarkMode ? "" : "text-[#2C1A2E]"}`}>Try Practice </div>
+                        <div className={`text-xs ${isDarkMode ? "opacity-75" : "text-[#7A526A]"}`}>Memorize Before Reciting</div>
                       </div>
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide bg-[#FEC545] text-black shadow-xs">
+                      <button
+                        id="welcome-launch-practice-btn"
+                        onClick={() => setExperienceMode("practice")}
+                        className="flex-shrink-0 bg-[#E04D75] hover:bg-[#C83B61] text-white font-semibold text-xs uppercase rounded-full px-4 py-2 transition-all cursor-pointer"
+                      >
                         Try Now →
-                      </span>
-                    </button>
+                      </button>
+                    </div>
                   </div>
                 )}
 
                 {/* LIVE MODE: STATUS PANEL */}
                 {experienceMode === "live" && isLiveActive && (
                   <div
-                    className={`w-full rounded-2xl p-5 mb-6 fade-slide-up relative overflow-hidden backdrop-blur-2xl transition-all ${isDarkMode ? "glass-card shadow-2xl shadow-amber-950/20" : "glass-card-light shadow-lg"
-                      } ${hasLiveAlarm ? "border-rose-500/40" : isLiveActive ? "border-[#FEC545]/40" : ""}`}
+                    className={`w-full rounded-2xl p-5 mb-6 fade-slide-up relative overflow-hidden backdrop-blur-2xl transition-all ${isDarkMode ? "glass-card shadow-2xl shadow-[#2C1A2E]/30" : "glass-card-light shadow-lg"
+                      } ${hasLiveAlarm ? "border-rose-500/40" : isLiveActive ? "border-[#E04D75]/40" : ""}`}
                   >
                     {isLiveActive && (
                       <div
-                        className={`absolute top-0 left-0 right-0 h-[2px] live-progress-bar ${isDarkMode ? "bg-slate-900" : "bg-[#FEC545]/40"
+                        className={`absolute top-0 left-0 right-0 h-[2px] live-progress-bar ${isDarkMode ? "bg-[#2C1A2E]" : "bg-[#F3BDCB]"
                           }`}
                       />
                     )}
+                    {/* Always-Visible Live Transcript Feed */}
+                    <div
+                      className={`mt-4 p-3.5 rounded-xl border text-left ${isDarkMode
+                        ? "bg-[#2C1A2E]/60 border-[#E04D75]/20 text-[#F3B2C0]"
+                        : "bg-white/80 border-[#F3BDCB] text-[#2C1A2E]"
+                        }`}
+                    >
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-[#E04D75]/70">
+                          Live Transcript
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-[10px] text-[#E04D75] font-mono">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#E04D75] animate-pulse" />
+                          Streaming
+                        </span>
+                      </div>
+                      <p className="text-xs font-mono leading-relaxed italic">
+                        {`"${liveTranscript || "Listening for speech..."}"`}
+                      </p>
+                    </div>
 
                     {/* Reveal Action Bar */}
                     {isLiveActive && (
-                      <div className="mt-4 pt-4 border-t border-white/[0.06] flex flex-col items-center justify-center gap-3">
+                      <div className="mt-4 pt-4 border-t border-[#E04D75]/[0.10] flex flex-col items-center justify-center gap-3">
                         <button
                           id="reveal-btn"
                           onClick={handleRequestReveal}
                           className={`group flex items-center gap-3 px-4 py-2.5 rounded-2xl transition-all duration-300 border active:scale-95 ${isDarkMode
-                            ? "bg-slate-900/80 border-[#FEC545]/40 text-[#FEC545] hover:bg-[#FEC545]/10 hover:border-[#FEC545]/60 shadow-[0_0_20px_rgba(254,197,69,0.15)]"
-                            : "bg-[#FEC545] border-[#FEC545] text-black hover:bg-[#FEC545]/90 shadow-sm"
+                            ? "bg-[#2C1A2E]/80 border-[#E04D75]/40 text-[#F3B2C0] hover:bg-[#E04D75]/15 hover:border-[#E04D75]/60 shadow-[0_0_20px_rgba(224,77,117,0.18)]"
+                            : "bg-[#E04D75] border-[#E04D75] text-white hover:bg-[#8A245C] shadow-sm"
                             }`}
                         >
                           <div
-                            className={`flex items-center justify-center w-7 h-7 rounded-xl transition-transform group-hover:scale-110 ${isDarkMode ? "bg-[#FEC545]/20 text-[#FEC545]" : "bg-black/10 text-black"
+                            className={`flex items-center justify-center w-7 h-7 rounded-xl transition-transform group-hover:scale-110 ${isDarkMode ? "bg-[#E04D75]/20 text-[#F3B2C0]" : "bg-white/20 text-white"
                               }`}
                           >
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
@@ -1059,8 +1152,8 @@ export default function Home() {
 
                           <span
                             className={`text-[10px] font-semibold px-2.5 py-1 rounded-lg tracking-tight border ${isDarkMode
-                              ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                              : "bg-amber-50 text-amber-700 border-amber-200"
+                              ? "bg-[#F3B2C0]/10 text-[#F3B2C0] border-[#F3B2C0]/20"
+                              : "bg-white/30 text-white border-white/30"
                               }`}
                           >
                             - Score Penalty
@@ -1070,8 +1163,8 @@ export default function Home() {
                         {revealMessage && (
                           <div
                             className={`w-full max-w-md p-3 rounded-xl text-xs font-mono font-bold leading-relaxed border fade-slide-up flex items-center justify-center gap-2.5 ${isDarkMode
-                              ? "bg-slate-900/90 border-[#FEC545]/40 text-[#FEC545]"
-                              : "bg-[#FEC545]/20 border-[#FEC545]/60 text-black"
+                              ? "bg-[#2C1A2E]/90 border-[#E04D75]/40 text-[#F3B2C0]"
+                              : "bg-[#E04D75]/10 border-[#F3BDCB] text-[#2C1A2E]"
                               }`}
                           >
                             <span className="text-base">🔊</span>
@@ -1085,7 +1178,7 @@ export default function Home() {
 
                 {/* EVALUATION RESULT (GradingCanvas) */}
                 {hasEvaluation && (
-                  <div className="w-full fade-slide-up">
+                  <div className="w-full fade-slide-up pb-3">
                     <GradingCanvas
                       evaluationResult={derivedEvaluationResult}
                       isLoading={isLoading}
@@ -1097,8 +1190,8 @@ export default function Home() {
                 )}
               </div>
 
-              {/* ══ BOTTOM SECTION: INPUT BAR (Gemini-style) ══════════ */}
-              <div className="w-full">
+              {/* ══ BOTTOM SECTION: INPUT BAR (Gemini-style, PINNED) ══════════ */}
+              <div className="shrink-0 w-full z-20 pt-1 pb-1">
                 {/* Language validation error */}
                 {inputLanguageError && (
                   <div
@@ -1138,8 +1231,8 @@ export default function Home() {
                 {extractedMeta && (
                   <div
                     className={`mb-3 px-4 py-2 rounded-xl text-xs font-medium border fade-slide-up flex items-center justify-between gap-2 backdrop-blur-md ${isDarkMode
-                      ? "bg-[#FEC545]/10 border-[#FEC545]/30 text-[#FEC545]"
-                      : "bg-[#FEC545]/20 border-[#FEC545]/50 text-black"
+                      ? "bg-[#E04D75]/10 border-[#E04D75]/30 text-[#F3B2C0]"
+                      : "bg-[#E04D75]/08 border-[#F3BDCB] text-[#2C1A2E]"
                       }`}
                   >
                     <div className="flex items-center gap-2 truncate">
@@ -1171,13 +1264,14 @@ export default function Home() {
 
                 {/* ── THE GEMINI INPUT CARD (Modern Frosted Glass) ── */}
                 <div
+                  id="tour-step-study-material"
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
                   className={`w-full rounded-2xl overflow-hidden transition-all duration-300 relative backdrop-blur-2xl ${isDraggingOver
                     ? isDarkMode
-                      ? "ring-2 ring-[#FEC545] bg-[#FEC545]/10"
-                      : "ring-2 ring-[#FEC545] bg-[#FEC545]/15"
+                      ? "ring-2 ring-[#E04D75] bg-[#E04D75]/10"
+                      : "ring-2 ring-[#E04D75] bg-[#E04D75]/08"
                     : isDarkMode
                       ? "input-glass"
                       : "input-glass-light"
@@ -1185,12 +1279,12 @@ export default function Home() {
                 >
                   {/* Dragging Overlay */}
                   {isDraggingOver && (
-                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/70 backdrop-blur-md border-2 border-dashed border-[#FEC545] rounded-2xl pointer-events-none fade-slide-up">
+                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#2C1A2E]/75 backdrop-blur-md border-2 border-dashed border-[#E04D75] rounded-2xl pointer-events-none fade-slide-up">
                       <span className="text-3xl mb-1">📄</span>
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#FEC545]">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#F3B2C0]">
                         Drop Word (.docx), PDF, TXT, or 1-2 Images here
                       </span>
-                      <span className="text-[10px] text-slate-300 mt-0.5">
+                      <span className="text-[10px] text-[#F3B2C0]/70 mt-0.5">
                         $0 Cost Local OCR & Parsing • 1,500 Word Soft Cap
                       </span>
                     </div>
@@ -1198,9 +1292,9 @@ export default function Home() {
 
                   {/* Extraction in progress overlay */}
                   {isExtracting && (
-                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/60 backdrop-blur-md rounded-2xl pointer-events-none fade-slide-up">
-                      <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-black/85 border border-[#FEC545]/40 text-[#FEC545] text-xs font-bold shadow-xl">
-                        <svg className="w-4 h-4 animate-spin text-[#FEC545]" fill="none" viewBox="0 0 24 24">
+                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#2C1A2E]/65 backdrop-blur-md rounded-2xl pointer-events-none fade-slide-up">
+                      <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#2C1A2E]/90 border border-[#E04D75]/40 text-[#F3B2C0] text-xs font-bold shadow-xl">
+                        <svg className="w-4 h-4 animate-spin text-[#E04D75]" fill="none" viewBox="0 0 24 24">
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
                           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                         </svg>
@@ -1218,8 +1312,8 @@ export default function Home() {
                       disabled={shouldHideText || isExtracting}
                       placeholder="Enter ground truth text to recite (up to 1,500 words), or tap '+' to upload Word, PDF, TXT, or 1-2 Images…"
                       rows={3}
-                      className={`w-full px-5 pt-5 pb-3 text-sm leading-relaxed bg-transparent border-none outline-none resize-none transition-all placeholder-opacity-60 ${shouldHideText ? "blur-sm select-none pointer-events-none" : ""
-                        } ${isDarkMode ? "text-slate-100 placeholder-[#FEC545]/60" : "text-black placeholder-[#FEC545]"}`}
+                      className={`w-full px-5 pt-5 pb-3 text-sm leading-relaxed bg-transparent border-none outline-none resize-none transition-all placeholder-opacity-100 ${shouldHideText ? "blur-sm select-none pointer-events-none" : ""
+                        } ${isDarkMode ? "text-[#FCE7EC] placeholder-[#E04D75]/50" : "text-[#2C1A2E] placeholder-[#A88295]"}`}
                       style={{ minHeight: "85px" }}
                     />
 
@@ -1228,11 +1322,11 @@ export default function Home() {
                       <div className="inset-0 flex items-center justify-center pointer-events-none">
                         <span
                           className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest ${isDarkMode
-                            ? "bg-[#08090f]/90 text-slate-400 border border-slate-800"
-                            : "bg-white/90 text-[#FEC545] border border-[#FEC545]/30"
+                            ? "bg-[#1A0D14]/90 text-[#F3B2C0] border border-[#E04D75]/30"
+                            : "bg-white/90 text-[#E04D75] border border-[#F3BDCB]"
                             }`}
                         >
-                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#E04D75] animate-ping" />
                           Recording — Text Hidden
                         </span>
                       </div>
@@ -1240,134 +1334,157 @@ export default function Home() {
                   </div>
 
                   {/* Bottom toolbar */}
-                  <div className={`flex items-center justify-between px-3.5 py-2.5 border-t backdrop-blur-md ${isDarkMode ? "border-white/[0.06]" : "border-[#FEC545]/20"}`}>
-                    {/* LEFT: Circular Modern '+' Upload Icon + Mode Toggle + Word Counter */}
-                    <div className="flex items-center gap-2.5 flex-wrap">
+                  <div className={`flex flex-col sm:flex-row items-center sm:justify-between gap-3 px-3.5 py-2.5 border-t backdrop-blur-md ${isDarkMode ? "border-[#E04D75]/[0.10]" : "border-[#F3BDCB]"}`}>
+                    {/* LEFT / ROW 1: Circular Modern '+' Upload Icon + Instant Camera Snap + Mode Toggle + Word Counter */}
+                    <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap w-full sm:w-auto">
                       {/* MODERN CIRCULAR '+' UPLOAD BUTTON */}
-                      <button
-                        id="modern-upload-plus-btn"
-                        type="button"
-                        disabled={shouldHideText || isExtracting}
-                        onClick={() => setShowUploadModal(true)}
-                        title="Upload Documents (Word .docx, PDF, .txt, .md, or up to 2 Images)"
-                        className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 border active:scale-90 ${shouldHideText || isExtracting
-                          ? "opacity-40 cursor-not-allowed border-white/[0.08]"
-                          : isDarkMode
-                            ? "bg-[#FEC545]/15 hover:bg-[#FEC545]/30 text-[#FEC545] border-[#FEC545]/40 hover:border-[#FEC545] hover:scale-105 shadow-[0_0_12px_rgba(254,197,69,0.15)]"
-                            : "bg-[#FEC545] hover:bg-[#FEC545]/90 text-black border-[#FEC545] hover:scale-105 shadow-sm"
-                          }`}
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          strokeWidth={2.5}
-                          stroke="currentColor"
-                          className="w-4 h-4"
+                      <Tooltip text="Upload Word, PDF, or image" position="top">
+                        <button
+                          id="modern-upload-plus-btn"
+                          type="button"
+                          disabled={shouldHideText || isExtracting}
+                          onClick={() => setShowUploadModal(true)}
+                          title="Upload Documents (Word .docx, PDF, .txt, .md, or up to 2 Images)"
+                          className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 border active:scale-90 cursor-pointer ${shouldHideText || isExtracting
+                            ? "opacity-40 cursor-not-allowed border-[#E04D75]/[0.10]"
+                            : isDarkMode
+                              ? "bg-[#E04D75]/15 hover:bg-[#E04D75]/30 text-[#F3B2C0] border-[#E04D75]/40 hover:border-[#E04D75] hover:scale-105 shadow-[0_0_12px_rgba(224,77,117,0.20)]"
+                              : "bg-[#FCE7EC] hover:bg-[#F3BDCB] text-[#E04D75] border-[#F3BDCB] hover:scale-105"
+                            }`}
                         >
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                        </svg>
-                      </button>
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            strokeWidth={2.5}
+                            stroke="currentColor"
+                            className="w-4 h-4"
+                          >
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                          </svg>
+                        </button>
+                      </Tooltip>
+
+                      {/* INSTANT CAMERA CAPTURE BUTTON */}
+                      <Tooltip text="Snap photo of study notes" position="top">
+                        <button
+                          id="instant-camera-btn"
+                          type="button"
+                          disabled={shouldHideText || isExtracting}
+                          onClick={() => setShowCameraModal(true)}
+                          title="Snap photo directly with device camera"
+                          className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 border active:scale-90 cursor-pointer ${shouldHideText || isExtracting
+                            ? "opacity-40 cursor-not-allowed border-[#E04D75]/[0.10]"
+                            : isDarkMode
+                              ? "bg-[#E04D75]/15 hover:bg-[#E04D75]/30 text-[#F3B2C0] border-[#E04D75]/40 hover:border-[#E04D75] hover:scale-105 shadow-[0_0_12px_rgba(224,77,117,0.20)]"
+                              : "bg-[#FCE7EC] hover:bg-[#F3BDCB] text-[#E04D75] border-[#F3BDCB] hover:scale-105"
+                            }`}
+                        >
+                          <Camera className="w-4 h-4" />
+                        </button>
+                      </Tooltip>
 
                       {/* Strict / Semantic / Smart AI — 3-option segmented control */}
-<div
-  className={`flex items-center gap-0.5 p-0.5 rounded-lg border text-[10px] ${
-    isDarkMode
-      ? "bg-white/[0.03] border-white/[0.05]"
-      : "bg-black/[0.03] border-[#FEC545]/30"
-  }`}
->
-  {/* Strict */}
-  <button
-    disabled={!!inputLanguageError || shouldHideText || isExtracting}
-    onClick={() => setEvaluationMode("strict")}
-    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all duration-200 ${
-      evaluationMode === "strict"
-        ? isDarkMode
-          ? "bg-white/[0.12] text-[#FEC545]"
-          : "bg-[#FEC545] text-black shadow-sm"
-        : isDarkMode
-          ? "text-[#FEC545] hover:text-slate-400"
-          : "text-[#FEC545] hover:text-black"
-    } ${
-      !!inputLanguageError || shouldHideText || isExtracting
-        ? "opacity-40 cursor-not-allowed"
-        : "cursor-pointer"
-    }`}
-  >
-    Strict
-  </button>
+                      <div
+                        id="tour-step-rigor-modes"
+                        className={`flex items-center gap-0.5 p-1 rounded-xl border text-[10px] ${isDarkMode
+                          ? "bg-[#E04D75]/[0.05] border-[#E04D75]/[0.10]"
+                          : "bg-[#F9E0E7] border-[#F3BDCB]"
+                          }`}
+                      >
+                        {/* Strict */}
+                        <Tooltip text="Word-for-word accuracy" position="top">
+                          <button
+                            id="rigor-strict-btn"
+                            disabled={!!inputLanguageError || shouldHideText || isExtracting}
+                            onClick={() => setEvaluationMode("strict")}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${evaluationMode === "strict"
+                              ? isDarkMode
+                                ? "bg-[#E04D75]/20 text-[#F3B2C0]"
+                                : "bg-[#E04D75] text-white shadow-sm"
+                              : isDarkMode
+                                ? "text-[#F3B2C0] hover:text-white"
+                                : "text-[#7A526A] hover:text-[#2C1A2E]"
+                              } ${!!inputLanguageError || shouldHideText || isExtracting
+                                ? "opacity-40 cursor-not-allowed"
+                                : "cursor-pointer"
+                              }`}
+                          >
+                            Strict
+                          </button>
+                        </Tooltip>
 
-  {/* Semantic */}
-  <button
-    disabled={!!inputLanguageError || shouldHideText || isExtracting}
-    onClick={() => setEvaluationMode("semantic")}
-    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all duration-200 ${
-      evaluationMode === "semantic"
-        ? isDarkMode
-          ? "bg-white/[0.12] text-[#FEC545]"
-          : "bg-[#FEC545] text-black shadow-sm"
-        : isDarkMode
-          ? "text-[#FEC545] hover:text-slate-400"
-          : "text-[#FEC545] hover:text-black"
-    } ${
-      !!inputLanguageError || shouldHideText || isExtracting
-        ? "opacity-40 cursor-not-allowed"
-        : "cursor-pointer"
-    }`}
-  >
-    Semantic
-  </button>
+                        {/* Semantic */}
+                        <Tooltip text="Forgiving of minor changement for word forms like synonyms" position="top">
+                          <button
+                            id="rigor-semantic-btn"
+                            disabled={!!inputLanguageError || shouldHideText || isExtracting}
+                            onClick={() => setEvaluationMode("semantic")}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${evaluationMode === "semantic"
+                              ? isDarkMode
+                                ? "bg-[#E04D75]/20 text-[#F3B2C0]"
+                                : "bg-[#E04D75] text-white shadow-sm"
+                              : isDarkMode
+                                ? "text-[#F3B2C0] hover:text-white"
+                                : "text-[#7A526A] hover:text-[#2C1A2E]"
+                              } ${!!inputLanguageError || shouldHideText || isExtracting
+                                ? "opacity-40 cursor-not-allowed"
+                                : "cursor-pointer"
+                              }`}
+                          >
+                            Semantic
+                          </button>
+                        </Tooltip>
 
-  {/* ✨ Smart AI — Hidden in Live Mode */}
-  {experienceMode !== "live" && (
-    <button
-      disabled={!!inputLanguageError || shouldHideText || isExtracting}
-      onClick={() => setEvaluationMode("smart")}
-      className={`px-3 py-1 rounded-md text-xs font-semibold transition-all duration-200 flex items-center gap-1 ${
-        evaluationMode === "smart"
-          ? isDarkMode
-            ? "bg-violet-500/20 text-violet-300 ring-1 ring-violet-500/40"
-            : "bg-violet-500 text-white shadow-sm"
-          : isDarkMode
-            ? "text-violet-400 hover:text-violet-300"
-            : "text-violet-600 hover:text-violet-800"
-      } ${
-        !!inputLanguageError || shouldHideText || isExtracting
-          ? "opacity-40 cursor-not-allowed"
-          : "cursor-pointer"
-      }`}
-    >
-      <span>Smart AI</span>
-    </button>
-  )}
-</div>
+                        {/* ✨ Smart AI — Hidden in Live Mode */}
+                        {experienceMode !== "live" && (
+                          <Tooltip text="Analysis for whole passage'concept" position="top">
+                            <button
+                              id="rigor-smart-btn"
+                              disabled={!!inputLanguageError || shouldHideText || isExtracting}
+                              onClick={() => setEvaluationMode("smart")}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 flex items-center gap-1 ${evaluationMode === "smart"
+                                ? isDarkMode
+                                  ? "bg-[#8A245C]/30 text-[#F3B2C0] ring-1 ring-[#E04D75]/40"
+                                  : "bg-[#E04D75] text-white shadow-sm"
+                                : isDarkMode
+                                  ? "text-[#F3B2C0]/70 hover:text-[#F3B2C0]"
+                                  : "text-[#7A526A] hover:text-[#2C1A2E]"
+                                } ${!!inputLanguageError || shouldHideText || isExtracting
+                                  ? "opacity-40 cursor-not-allowed"
+                                  : "cursor-pointer"
+                                }`}
+                            >
+                              <span>Smart AI</span>
+                            </button>
+                          </Tooltip>
+                        )}
+                      </div>
 
-{/* Live Word Count Indicator */}
-{referenceText.trim() && !audioUrl && recordingStatus === "idle" && (
-  <span
-    className={`text-[10px] font-mono font-semibold flex-shrink-0 px-2 py-0.5 rounded-md border ${
-      isWordCapExceeded
-        ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
-        : isDarkMode
-          ? "bg-white/[0.04] text-slate-400 border-white/[0.06]"
-          : "bg-black/[0.04] text-slate-600 border-[#FEC545]/20"
-    }`}
-  >
-    {currentWordCount} / 1,500 words {isWordCapExceeded && "⚠️"}
-  </span>
-)}
+                      {/* Live Word Count Indicator */}
+                      {referenceText.trim() && !audioUrl && recordingStatus === "idle" && (
+                        <span
+                          className={`text-[10px] font-mono font-semibold flex-shrink-0 px-2 py-0.5 rounded-md border ${isWordCapExceeded
+                            ? "bg-[#E04D75]/15 text-[#E04D75] border-[#E04D75]/30"
+                            : isDarkMode
+                              ? "bg-[#E04D75]/[0.06] text-[#F3B2C0]/70 border-[#E04D75]/[0.10]"
+                              : "bg-[#FCE7EC] text-[#7A526A] border-[#F3BDCB]"
+                            }`}
+                        >
+                          {currentWordCount} / 1,500 words {isWordCapExceeded && "⚠️"}
+                        </span>
+                      )}
                     </div>
 
-                    {/* RIGHT: Audio Recording / Playback Engine */}
-                    <div className="flex items-center justify-end gap-2 shrink-0">
+                    {/* RIGHT / ROW 2: Audio Recording / Playback Engine (Prominently Centered on Mobile) */}
+                    <div className="flex items-center justify-center sm:justify-end gap-2 shrink-0 w-full sm:w-auto">
                       {experienceMode === "batch" ? (
                         <>
                           {/* STATE 1: Actively Recording */}
                           {recordingStatus === "recording" || recordingStatus === "paused" ? (
                             <div className="flex items-center justify-end gap-3 flex-1 fade-slide-up">
                               <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-                              <span className={`text-xs font-mono w-10 ${isDarkMode ? "text-slate-300" : "text-black"}`}>
+                              <span className={`text-xs font-mono w-10 ${isDarkMode ? "text-[#D9BDCB]" : "text-[#2C1A2E]"}`}>
                                 {formatTime(recordTime)}
                               </span>
 
@@ -1376,7 +1493,7 @@ export default function Home() {
                                 {waveformHeights.current.map((h, i) => (
                                   <div
                                     key={i}
-                                    className="w-1 rounded-full bg-[#FEC545] transition-all duration-75"
+                                    className="w-1 rounded-full bg-[#E04D75] transition-all duration-75"
                                     style={{
                                       height: recordingStatus === "paused" ? "10%" : `${h}%`,
                                       animation:
@@ -1389,27 +1506,27 @@ export default function Home() {
                               </div>
 
                               {/* Recording Controls */}
-                              <div className="flex items-center gap-1.5 bg-black/10 dark:bg-white/5 rounded-full p-1">
-                                <button onClick={cancelDirectly} className="p-1.5 text-[#FEC545] hover:text-rose-500 transition-colors" title="Delete">
+                              <div className="flex items-center gap-1.5 bg-[#E04D75]/10 rounded-full p-1">
+                                <button onClick={cancelDirectly} className="p-1.5 text-[#E04D75] hover:text-rose-700 transition-colors" title="Delete">
                                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                   </svg>
                                 </button>
                                 {recordingStatus === "recording" ? (
-                                  <button onClick={pauseRecording} className="p-1.5 text-[#FEC545] hover:text-black dark:hover:text-slate-300 transition-colors" title="Pause">
+                                  <button onClick={pauseRecording} className="p-1.5 text-[#E04D75] hover:text-[#8A245C] transition-colors" title="Pause">
                                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                                       <path strokeLinecap="round" strokeLinejoin="round" d="M10 9v6m4-6v6" />
                                     </svg>
                                   </button>
                                 ) : (
-                                  <button onClick={resumeRecording} className="p-1.5 text-[#FEC545] hover:text-[#FEC545] transition-colors" title="Resume">
+                                  <button onClick={resumeRecording} className="p-1.5 text-[#E04D75] hover:text-[#8A245C] transition-colors" title="Resume">
                                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                       <path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                                       <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                     </svg>
                                   </button>
                                 )}
-                                <button onClick={stopRecording} className="p-1.5 text-[#FEC545] hover:text-black dark:hover:text-slate-200 transition-colors" title="Stop & Listen">
+                                <button onClick={stopRecording} className="p-1.5 text-[#E04D75] hover:text-[#8A245C] transition-colors" title="Stop & Listen">
                                   <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                                     <rect x="7" y="7" width="10" height="10" rx="2" />
                                   </svg>
@@ -1417,9 +1534,9 @@ export default function Home() {
 
                                 {/* Direct Submit */}
                                 <button disabled={isLoading} onClick={submitDirectly} className="disabled:opacity-50 disabled:cursor-not-allowed">
-                                  <span className="w-7 h-7 flex items-center justify-center rounded-full hover:scale-105 active:scale-95 transition-all text-black bg-[#FEC545] border border-[#FEC545]" title={isLoading ? "Evaluating..." : "Submit Directly"}>
+                                  <span className="w-7 h-7 flex items-center justify-center rounded-full hover:scale-105 active:scale-95 transition-all text-white bg-[#E04D75] border border-[#E04D75]" title={isLoading ? "Evaluating..." : "Submit Directly"}>
                                     {isLoading ? (
-                                      <svg className="w-3.5 h-3.5 animate-spin text-black" fill="none" viewBox="0 0 24 24">
+                                      <svg className="w-3.5 h-3.5 animate-spin text-white" fill="none" viewBox="0 0 24 24">
                                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
                                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                                       </svg>
@@ -1434,10 +1551,10 @@ export default function Home() {
                             </div>
                           ) : recordingStatus === "recorded" && audioUrl ? (
                             /* STATE 2: Recorded Audio Player */
-                            <div className={`flex items-center justify-between w-80 fade-slide-up rounded-full px-3 py-1.5 ${isDarkMode ? "bg-white/[0.04]" : "bg-slate-100"}`}>
+                            <div className={`flex items-center justify-between w-80 fade-slide-up rounded-full px-3 py-1.5 ${isDarkMode ? "bg-[#E04D75]/[0.07]" : "bg-[#FCE7EC]"}`}>
                               <audio ref={audioRef} src={audioUrl} onTimeUpdate={handleTimeUpdate} onEnded={handleAudioEnd} onLoadedMetadata={(e) => setDuration(e.target.duration)} className="hidden" />
 
-                              <button onClick={togglePlayback} className={`p-1.5 rounded-full ${isDarkMode ? "text-[#FEC545] bg-[#FEC545]/15" : "text-black bg-[#FEC545]"}`}>
+                              <button onClick={togglePlayback} className={`p-1.5 rounded-full ${isDarkMode ? "text-[#F3B2C0] bg-[#E04D75]/20" : "text-white bg-[#E04D75]"}`}>
                                 {isPlaying ? (
                                   <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                                     <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
@@ -1458,7 +1575,7 @@ export default function Home() {
                                     return (
                                       <div
                                         key={i}
-                                        className={`w-[2px] rounded-full transition-colors duration-100 ${isPlayed ? "bg-[#FEC545]" : isDarkMode ? "bg-slate-600" : "bg-[#FEC545]/40"
+                                        className={`w-[2px] rounded-full transition-colors duration-100 ${isPlayed ? "bg-[#E04D75]" : isDarkMode ? "bg-[#E04D75]/25" : "bg-[#F3BDCB]"
                                           }`}
                                         style={{ height: `${h}%` }}
                                       />
@@ -1467,20 +1584,20 @@ export default function Home() {
                                 </div>
                               </div>
 
-                              <span className={`text-[10px] font-mono mx-2 ${isDarkMode ? "text-slate-400" : "text-[#FEC545]"}`}>
+                              <span className={`text-[10px] font-mono mx-2 ${isDarkMode ? "text-[#F3B2C0]/70" : "text-[#E04D75]"}`}>
                                 {isPlaying ? formatTime(audioRef.current?.currentTime || 0) : formatTime(recordTime || 0)}
                               </span>
-                              <button onClick={cyclePlaybackSpeed} className={`px-2 py-0.5 rounded-full text-[10px] font-bold mx-1 ${isDarkMode ? "bg-slate-800 text-slate-300" : "bg-[#FEC545]/20 text-black"}`}>
+                              <button onClick={cyclePlaybackSpeed} className={`px-2 py-0.5 rounded-full text-[10px] font-bold mx-1 ${isDarkMode ? "bg-[#2C1A2E] text-[#F3B2C0]" : "bg-[#E04D75]/10 text-[#E04D75]"}`}>
                                 {playbackSpeed}x
                               </button>
 
                               {/* Action Buttons */}
-                              <div className="flex items-center gap-1 border-l pl-2 ml-1 border-[#FEC545]/30">
+                              <div className="flex items-center gap-1 border-l pl-2 ml-1 border-[#F3BDCB]">
                                 {/* Trash: Discards audio and resets state */}
                                 <button
                                   disabled={isLoading}
                                   onClick={cancelRecording}
-                                  className="p-1.5 text-[#FEC545] hover:text-rose-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                  className="p-1.5 text-[#E04D75] hover:text-rose-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                   title="Delete Audio"
                                 >
                                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -1496,9 +1613,9 @@ export default function Home() {
                                     className="disabled:opacity-50 disabled:cursor-not-allowed"
                                     title={isLoading ? "Evaluating..." : "Submit Recitation"}
                                   >
-                                    <span className="w-7 h-7 flex items-center justify-center rounded-full hover:scale-105 active:scale-95 transition-all text-black bg-[#FEC545] border border-[#FEC545]">
+                                    <span className="w-7 h-7 flex items-center justify-center rounded-full hover:scale-105 active:scale-95 transition-all text-white bg-[#E04D75] border border-[#E04D75]">
                                       {isLoading ? (
-                                        <svg className="w-3.5 h-3.5 animate-spin text-black" fill="none" viewBox="0 0 24 24">
+                                        <svg className="w-3.5 h-3.5 animate-spin text-white" fill="none" viewBox="0 0 24 24">
                                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth={3} />
                                           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                                         </svg>
@@ -1517,7 +1634,7 @@ export default function Home() {
                                     className="disabled:opacity-50 disabled:cursor-not-allowed"
                                     title="Re-record"
                                   >
-                                    <span className="w-7 h-7 flex items-center justify-center rounded-full hover:scale-105 active:scale-95 transition-all text-black bg-[#FEC545] border border-[#FEC545]">
+                                    <span className="w-7 h-7 flex items-center justify-center rounded-full hover:scale-105 active:scale-95 transition-all text-white bg-[#E04D75] border border-[#E04D75]">
                                       <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
                                       </svg>
@@ -1528,37 +1645,40 @@ export default function Home() {
                             </div>
                           ) : (
                             /* STATE 3: Idle Mic Button */
-                            <button
-                              type="button"
-                              disabled={!referenceText || isLoading || !!inputLanguageError}
-                              onClick={startRecording}
-                              className={`w-11 h-11 rounded-4xl flex items-center justify-center transition-all duration-200 ${!referenceText || isLoading || !!inputLanguageError
-                                ? isDarkMode
-                                  ? "bg-white/[0.03] text-slate-700 cursor-not-allowed"
-                                  : "bg-black/[0.03] text-[#FEC545]/50 cursor-not-allowed"
-                                : "hover:scale-105 active:scale-95 shadow-md"
-                                }`}
-                              style={
-                                !referenceText || isLoading || !!inputLanguageError
-                                  ? {}
-                                  : {
-                                    background: isDarkMode ? "rgba(254,197,69,0.15)" : "#FEC545",
-                                    border: isDarkMode ? "1px solid rgba(254,197,69,0.35)" : "1px solid #FEC545",
-                                    color: isDarkMode ? "#FEC545" : "#000000",
-                                  }
-                              }
-                            >
-                              {isLoading ? (
-                                <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth={3} />
-                                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                                </svg>
-                              ) : (
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
-                                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
-                                </svg>
-                              )}
-                            </button>
+                            <Tooltip text="Click to start recitation" position="top">
+                              <button
+                                id="tour-step-mic-btn"
+                                type="button"
+                                disabled={!referenceText || isLoading || !!inputLanguageError}
+                                onClick={startRecording}
+                                className={`w-14 h-14 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer ${!referenceText || isLoading || !!inputLanguageError
+                                  ? isDarkMode
+                                    ? "bg-[#E04D75]/[0.04] text-[#E04D75]/30 cursor-not-allowed"
+                                    : "bg-[#F3BDCB]/30 text-[#E04D75]/30 cursor-not-allowed"
+                                  : "hover:scale-105 active:scale-95 shadow-md shadow-pink-500/20 hover:brightness-90"
+                                  }`}
+                                style={
+                                  !referenceText || isLoading || !!inputLanguageError
+                                    ? {}
+                                    : {
+                                      background: isDarkMode ? "rgba(224,77,117,0.18)" : "#E04D75",
+                                      border: isDarkMode ? "1px solid rgba(224,77,117,0.40)" : "1px solid #E04D75",
+                                      color: isDarkMode ? "#F3B2C0" : "#FFFFFF",
+                                    }
+                                }
+                              >
+                                {isLoading ? (
+                                  <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth={3} />
+                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                  </svg>
+                                ) : (
+                                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
+                                  </svg>
+                                )}
+                              </button>
+                            </Tooltip>
                           )}
                         </>
                       ) : (
@@ -1567,12 +1687,12 @@ export default function Home() {
                           id="live-engage-inline-btn"
                           disabled={isAssistantLocked}
                           onClick={handleToggleLiveAssistant}
-                          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all duration-200 border ${isAssistantLocked
+                          className={`flex items-center justify-center gap-1.5 px-5 py-2.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-[11px] font-bold uppercase tracking-wider transition-all duration-200 border w-full sm:w-auto ${isAssistantLocked
                             ? isDarkMode
-                              ? "bg-white/[0.03] border-white/[0.05] text-slate-700 cursor-not-allowed"
-                              : "bg-black/[0.03] border-[#FEC545]/30 text-[#FEC545]/50 cursor-not-allowed"
+                              ? "bg-[#E04D75]/[0.04] border-[#E04D75]/[0.08] text-[#E04D75]/30 cursor-not-allowed"
+                              : "bg-[#F3BDCB]/30 border-[#F3BDCB] text-[#E04D75]/30 cursor-not-allowed"
                             : isLiveActive
-                              ? "text-rose-500 hover:scale-105 active:scale-95"
+                              ? "text-rose-400 hover:scale-105 active:scale-95"
                               : "hover:scale-105 active:scale-95 shadow-md"
                             }`}
                           style={
@@ -1580,13 +1700,13 @@ export default function Home() {
                               ? {}
                               : isLiveActive
                                 ? {
-                                  background: isDarkMode ? "rgba(244,63,94,0.12)" : "rgba(244,63,94,0.08)",
-                                  border: "1px solid rgba(244,63,94,0.25)",
+                                  background: isDarkMode ? "rgba(224,77,117,0.14)" : "rgba(224,77,117,0.10)",
+                                  border: "1px solid rgba(224,77,117,0.30)",
                                 }
                                 : {
-                                  background: isDarkMode ? "rgba(254,197,69,0.15)" : "#FEC545",
-                                  border: isDarkMode ? "1px solid rgba(254,197,69,0.35)" : "1px solid #FEC545",
-                                  color: isDarkMode ? "#FEC545" : "#000000",
+                                  background: isDarkMode ? "rgba(224,77,117,0.18)" : "#E04D75",
+                                  border: isDarkMode ? "1px solid rgba(224,77,117,0.40)" : "1px solid #E04D75",
+                                  color: isDarkMode ? "#F3B2C0" : "#FFFFFF",
                                 }
                           }
                         >
@@ -1609,12 +1729,16 @@ export default function Home() {
                   </div>
                 </div>
 
-                {/* Helper text */}
-                <p className={`mt-2.5 text-center text-[10px] font-medium tracking-wide ${isDarkMode ? "text-slate-500" : "text-[#FEC545]"}`}>
-                  {experienceMode === "batch"
-                    ? "Paste or upload reference text above, then tap the mic to begin recitation"
-                    : "Paste or upload reference text above, then engage the Live Assistant to start"}
-                </p>
+                {/* Helper text & Beta Feedback Trigger */}
+                <div className="mt-2.5 flex items-center justify-center gap-2 flex-wrap text-center">
+                  <p className={`text-[10px] font-medium tracking-wide ${isDarkMode ? "text-[#F3B2C0]/60" : "text-[#E04D75]/75"}`}>
+                    {experienceMode === "batch"
+                      ? "Paste or upload reference text above, then tap the mic to begin recitation"
+                      : "Paste or upload reference text above, then engage the Live Assistant to start"}
+                  </p>
+                  <span className={`text-[10px] opacity-40 select-none ${isDarkMode ? "text-[#F3B2C0]" : "text-[#E04D75]"}`}>•</span>
+                  <FeedbackWidget formId="D4Lgrq" isDarkMode={isDarkMode} />
+                </div>
               </div>
             </>
           )}
@@ -1623,65 +1747,95 @@ export default function Home() {
 
       {/* ── MODERN GLASSMORPHISM UPLOAD MODAL (BLURRED DIALOG) ── */}
       {showUploadModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md fade-slide-up">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A0D14]/60 backdrop-blur-md fade-slide-up">
           <div
             className={`w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl border transition-all ${isDarkMode
-              ? "bg-[#0b0d18]/90 border-white/[0.1] text-slate-100"
-              : "bg-white/95 border-[#FEC545]/40 text-black"
+              ? "bg-[#1A0D14]/92 border-[#E04D75]/[0.15] text-[#FCE7EC]"
+              : "bg-[#FCE7EC]/97 border-[#F3BDCB] text-[#2C1A2E]"
               }`}
             style={{
               backdropFilter: "blur(24px)",
               WebkitBackdropFilter: "blur(24px)",
             }}
           >
-            {/* Modal Header */}
-            <div className={`flex items-center justify-between px-6 py-4 border-b ${isDarkMode ? "border-white/[0.08]" : "border-[#FEC545]/20"}`}>
-              <div className="flex items-center gap-2.5">
-                <span className="w-7 h-7 rounded-full bg-[#FEC545]/20 text-[#FEC545] flex items-center justify-center font-bold text-sm">
+            {/* Modal Header with Back Navigation */}
+            <div className={`flex items-center justify-between px-5 sm:px-6 py-3.5 border-b ${isDarkMode ? "border-[#E04D75]/[0.12]" : "border-[#F3BDCB]"}`}>
+              <div className="flex items-center gap-2">
+                <button
+                  id="upload-modal-back-btn"
+                  onClick={() => setShowUploadModal(false)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer ${isDarkMode
+                    ? "text-[#F3B2C0] hover:bg-white/10"
+                    : "text-[#7A526A] hover:bg-[#F3BDCB]/40 hover:text-[#2C1A2E]"
+                    }`}
+                  title="Return to Recitation"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Back</span>
+                </button>
+                <span className="text-xs text-[#7A526A] opacity-60">/</span>
+                <span className="w-6 h-6 rounded-lg bg-[#E04D75]/15 text-[#E04D75] flex items-center justify-center font-bold text-xs">
                   +
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold tracking-wide">Document & Image Extractor</h3>
-                  <p className={`text-[10px] ${isDarkMode ? "text-slate-400" : "text-slate-600"}`}>
+                  <h3 className="text-xs sm:text-sm font-bold tracking-wide">Document &amp; Image Extractor</h3>
+                  <p className={`text-[10px] ${isDarkMode ? "text-[#7A526A]" : "text-[#7A526A]"}`}>
                     1,500 Word Soft Cap
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setShowUploadModal(false)}
-                className={`p-1.5 rounded-xl hover:bg-white/10 transition-all ${isDarkMode ? "text-slate-400 hover:text-white" : "text-black"}`}
+                className={`p-1.5 rounded-xl transition-all cursor-pointer ${isDarkMode ? "text-[#F3B2C0]/60 hover:text-[#FCE7EC] hover:bg-[#E04D75]/10" : "text-[#2C1A2E]/60 hover:text-[#2C1A2E] hover:bg-[#F3BDCB]/30"}`}
+                title="Close modal"
               >
                 ✕
               </button>
             </div>
 
             {/* Modal Tabs */}
-            <div className={`flex items-center p-1.5 mx-6 mt-4 rounded-xl border ${isDarkMode ? "bg-white/[0.03] border-white/[0.06]" : "bg-black/[0.03] border-[#FEC545]/30"}`}>
+            <div className={`flex items-center p-1.5 mx-5 sm:mx-6 mt-4 rounded-xl border gap-1 ${isDarkMode ? "bg-[#E04D75]/[0.04] border-[#E04D75]/[0.10]" : "bg-[#FCE7EC] border-[#F3BDCB]"}`}>
               <button
                 onClick={() => setUploadTab("single")}
                 className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${uploadTab === "single"
                   ? isDarkMode
-                    ? "bg-[#FEC545] text-black shadow-sm"
-                    : "bg-[#FEC545] text-black shadow-sm"
+                    ? "bg-[#E04D75] text-white shadow-sm"
+                    : "bg-[#E04D75] text-white shadow-sm"
                   : isDarkMode
-                    ? "text-[#FEC545] hover:text-slate-200"
-                    : "text-[#FEC545] hover:text-black"
+                    ? "text-[#F3B2C0] hover:text-white"
+                    : "text-[#E04D75] hover:text-[#2C1A2E]"
                   }`}
               >
-                Single Document / Image
+                Single Doc / Image
               </button>
               <button
                 onClick={() => setUploadTab("multi")}
                 className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${uploadTab === "multi"
                   ? isDarkMode
-                    ? "bg-[#FEC545] text-black shadow-sm"
-                    : "bg-[#FEC545] text-black shadow-sm"
+                    ? "bg-[#E04D75] text-white shadow-sm"
+                    : "bg-[#E04D75] text-white shadow-sm"
                   : isDarkMode
-                    ? "text-[#FEC545] hover:text-slate-200"
-                    : "text-[#FEC545] hover:text-black"
+                    ? "text-[#F3B2C0] hover:text-white"
+                    : "text-[#E04D75] hover:text-[#2C1A2E]"
                   }`}
               >
-                2-Image Ordered Upload
+                2-Image Ordered
+              </button>
+              <button
+                type="button"
+                id="modal-camera-snap-trigger-btn"
+                onClick={() => {
+                  setShowUploadModal(false);
+                  setShowCameraModal(true);
+                }}
+                className={`py-1.5 px-3 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${isDarkMode
+                  ? "text-[#F3B2C0] hover:text-white hover:bg-white/10"
+                  : "text-[#E04D75] hover:text-[#2C1A2E] hover:bg-[#F3BDCB]/40"
+                  }`}
+                title="Snap photo directly with camera"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Camera</span>
               </button>
             </div>
 
@@ -1693,32 +1847,32 @@ export default function Home() {
                   <div
                     onClick={() => singleFileInputRef.current?.click()}
                     className={`border-2 border-dashed rounded-2xl p-8 flex flex-col items-center justify-center cursor-pointer transition-all hover:scale-[1.01] ${isDarkMode
-                      ? "border-white/[0.15] bg-white/[0.02] hover:bg-white/[0.05] hover:border-[#FEC545]/60"
-                      : "border-[#FEC545]/50 bg-[#FEC545]/5 hover:bg-[#FEC545]/15 hover:border-[#FEC545]"
+                      ? "border-[#E04D75]/[0.20] bg-[#E04D75]/[0.03] hover:bg-[#E04D75]/[0.07] hover:border-[#E04D75]/50"
+                      : "border-[#F3BDCB] bg-[#E04D75]/[0.03] hover:bg-[#E04D75]/[0.07] hover:border-[#E04D75]"
                       }`}
                   >
-                    <div className="w-12 h-12 rounded-2xl bg-[#FEC545]/20 text-[#FEC545] flex items-center justify-center mb-3 text-xl">
+                    <div className="w-12 h-12 rounded-2xl bg-[#E04D75]/15 text-[#E04D75] flex items-center justify-center mb-3 text-xl">
                       📄
                     </div>
                     <p className="text-xs font-bold mb-1">Click to browse or drop file here</p>
-                    <p className={`text-[10px] text-center max-w-xs ${isDarkMode ? "text-slate-400" : "text-slate-600"}`}>
+                    <p className={`text-[10px] text-center max-w-xs ${isDarkMode ? "text-[#7A526A]" : "text-[#7A526A]"}`}>
                       Supports <strong>.docx, .txt, .md</strong> (max 5 MB) or <strong>PDF, .jpg, .png, .heic, .webp</strong> (max 10 MB / 2 pages)
                     </p>
                   </div>
 
                   {/* Limits Summary Table */}
-                  <div className={`p-3 rounded-xl border text-[11px] flex flex-col gap-1.5 ${isDarkMode ? "bg-white/[0.02] border-white/[0.05] text-slate-400" : "bg-black/[0.02] border-[#FEC545]/20 text-slate-700"}`}>
+                  <div className={`p-3 rounded-xl border text-[11px] flex flex-col gap-1.5 ${isDarkMode ? "bg-[#E04D75]/[0.04] border-[#E04D75]/[0.10] text-[#F3B2C0]/70" : "bg-[#FCE7EC] border-[#F3BDCB] text-[#2C1A2E]/70"}`}>
                     <div className="flex justify-between font-semibold">
                       <span>• Word Documents (.docx, .txt, .md):</span>
-                      <span className="text-[#FEC545]">5 MB / ~1,500 words</span>
+                      <span className="text-[#E04D75]">5 MB / ~1,500 words</span>
                     </div>
                     <div className="flex justify-between font-semibold">
                       <span>• PDF Files:</span>
-                      <span className="text-[#FEC545]">10 MB / 2 Pages Max</span>
+                      <span className="text-[#E04D75]">10 MB / 2 Pages Max</span>
                     </div>
                     <div className="flex justify-between font-semibold">
                       <span>• Images (.jpg, .png, .heic, .webp):</span>
-                      <span className="text-[#FEC545]">10 MB / 2 Images </span>
+                      <span className="text-[#E04D75]">10 MB / 2 Images </span>
                     </div>
                   </div>
                 </div>
@@ -1736,8 +1890,8 @@ export default function Home() {
                       className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold border transition-all ${!page1File && !page2File
                         ? "opacity-40 cursor-not-allowed"
                         : isDarkMode
-                          ? "bg-white/[0.05] hover:bg-white/[0.1] text-[#FEC545] border-white/[0.1]"
-                          : "bg-black/[0.05] hover:bg-[#FEC545]/20 text-black border-[#FEC545]/40"
+                          ? "bg-[#E04D75]/[0.07] hover:bg-[#E04D75]/[0.15] text-[#F3B2C0] border-[#E04D75]/[0.20]"
+                          : "bg-[#FCE7EC] hover:bg-[#E04D75]/10 text-[#E04D75] border-[#F3BDCB]"
                         }`}
                       title="Swap Page 1 and Page 2"
                     >
@@ -1767,14 +1921,14 @@ export default function Home() {
                     <div
                       className={`relative border-2 border-dashed rounded-2xl p-3 flex flex-col items-center justify-center min-h-[140px] transition-all ${page1File
                         ? isDarkMode
-                          ? "border-[#FEC545]/60 bg-[#FEC545]/5"
-                          : "border-[#FEC545] bg-[#FEC545]/10"
+                          ? "border-[#E04D75]/50 bg-[#E04D75]/[0.07]"
+                          : "border-[#E04D75] bg-[#E04D75]/[0.07]"
                         : isDarkMode
-                          ? "border-white/[0.15] bg-white/[0.02] hover:border-[#FEC545]/40"
-                          : "border-[#FEC545]/30 bg-[#FEC545]/5 hover:border-[#FEC545]"
+                          ? "border-[#E04D75]/[0.18] bg-[#E04D75]/[0.03] hover:border-[#E04D75]/40"
+                          : "border-[#F3BDCB] bg-[#E04D75]/[0.02] hover:border-[#E04D75]"
                         }`}
                     >
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#FEC545] text-black">
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E04D75] text-white">
                         Page 1
                       </span>
 
@@ -1783,7 +1937,7 @@ export default function Home() {
                           <img
                             src={page1Preview}
                             alt="Page 1 Preview"
-                            className="h-16 w-auto object-contain rounded-lg border border-white/10 shadow-sm"
+                            className="h-16 w-auto object-contain rounded-lg border border-[#F3B2C0]/10 shadow-sm"
                           />
                           <span className="text-[10px] font-mono truncate max-w-[120px]">
                             {page1File.name}
@@ -1808,7 +1962,7 @@ export default function Home() {
                           <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-2xl mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1M12 12V3m0 9l-4-4m4 4l4-4" />
                           </svg>
-                          <span className="text-xs font-bold text-[#FEC545]">Upload Slot 1</span>
+                          <span className="text-xs font-bold text-[#E04D75]">Upload Slot 1</span>
                           <span className="text-[9px] opacity-70">PNG, JPG, HEIC (≤10MB)</span>
                         </div>
                       )}
@@ -1818,14 +1972,14 @@ export default function Home() {
                     <div
                       className={`relative border-2 border-dashed rounded-2xl p-3 flex flex-col items-center justify-center min-h-[140px] transition-all ${page2File
                         ? isDarkMode
-                          ? "border-[#FEC545]/60 bg-[#FEC545]/5"
-                          : "border-[#FEC545] bg-[#FEC545]/10"
+                          ? "border-[#E04D75]/50 bg-[#E04D75]/[0.07]"
+                          : "border-[#E04D75] bg-[#E04D75]/[0.07]"
                         : isDarkMode
-                          ? "border-white/[0.15] bg-white/[0.02] hover:border-[#FEC545]/40"
-                          : "border-[#FEC545]/30 bg-[#FEC545]/5 hover:border-[#FEC545]"
+                          ? "border-[#E04D75]/[0.18] bg-[#E04D75]/[0.03] hover:border-[#E04D75]/40"
+                          : "border-[#F3BDCB] bg-[#E04D75]/[0.02] hover:border-[#E04D75]"
                         }`}
                     >
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#FEC545] text-black">
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E04D75] text-white">
                         Page 2
                       </span>
 
@@ -1834,7 +1988,7 @@ export default function Home() {
                           <img
                             src={page2Preview}
                             alt="Page 2 Preview"
-                            className="h-16 w-auto object-contain rounded-lg border border-white/10 shadow-sm"
+                            className="h-16 w-auto object-contain rounded-lg border border-[#F3B2C0]/10 shadow-sm"
                           />
                           <span className="text-[10px] font-mono truncate max-w-[120px]">
                             {page2File.name}
@@ -1859,7 +2013,7 @@ export default function Home() {
                           <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-2xl mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1M12 12V3m0 9l-4-4m4 4l4-4" />
                           </svg>
-                          <span className="text-xs font-bold text-[#FEC545]">Upload Slot 2</span>
+                          <span className="text-xs font-bold text-[#E04D75]">Upload Slot 2</span>
                           <span className="text-[9px] opacity-70">Optional 2nd Page</span>
                         </div>
                       )}
@@ -1872,8 +2026,8 @@ export default function Home() {
                     disabled={!page1File && !page2File}
                     onClick={handleMultiImageExtract}
                     className={`w-full py-3 rounded-2xl text-xs font-bold tracking-wider uppercase transition-all duration-300 shadow-md ${!page1File && !page2File
-                      ? "opacity-40 cursor-not-allowed bg-slate-800 text-slate-500"
-                      : "bg-[#FEC545] hover:bg-[#FEC545]/90 text-black hover:scale-[1.01] active:scale-95"
+                      ? "opacity-40 cursor-not-allowed bg-[#2C1A2E] text-[#F3B2C0]/30"
+                      : "bg-[#E04D75] hover:bg-[#8A245C] text-white hover:scale-[1.01] active:scale-95 shadow-[0_4px_20px_rgba(224,77,117,0.30)]"
                       }`}
                   >
                     Extract & Merge Text (Page 1 + Page 2)
@@ -1884,6 +2038,21 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      {/* ── INSTANT CAMERA CAPTURE MODAL ── */}
+      <CameraCaptureModal
+        isOpen={showCameraModal}
+        onClose={() => setShowCameraModal(false)}
+        onCapture={handleDocumentFile}
+        isDarkMode={isDarkMode}
+      />
+
+      {/* ── FIRST-TIME USER SPOTLIGHT ONBOARDING TOUR ── */}
+      <OnboardingTour
+        isOpen={isTourOpen}
+        onClose={() => setIsTourOpen(false)}
+        isDarkMode={isDarkMode}
+      />
     </div>
   );
 }

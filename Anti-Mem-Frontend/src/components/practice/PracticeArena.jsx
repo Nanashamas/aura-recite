@@ -10,6 +10,7 @@ import {
   ArrowRight,
   RotateCcw,
   BrainCircuit,
+  ArrowLeft,
 } from "lucide-react";
 import ReadAndTapMode from "./ReadAndTapMode";
 import ProgressiveReciteMode from "./ProgressiveReciteMode";
@@ -22,6 +23,7 @@ export default function PracticeArena({
   referenceText = "",
   setReferenceText,
   isDarkMode = false,
+  onBackToRecitation,
 }) {
   // Practice modes: "read-and-tap" | "progressive-recite" | "mcq-smart-checks"
   const [activePracticeMode, setActivePracticeMode] = useState("read-and-tap");
@@ -102,27 +104,27 @@ export default function PracticeArena({
   };
 
   return (
-    <div className="w-full flex flex-col gap-6 fade-slide-up pb-12">
+    <div className="w-full max-w-2xl sm:max-w-3xl mx-auto flex flex-col gap-6 fade-slide-up pb-12">
       {/* ══ SETUP STATE: CLEAN TEXT ENTRY SCREEN ══════════════════ */}
       {!isQuizGenerated ? (
         <div
-          className={`p-8 md:p-10 rounded-3xl border transition-all backdrop-blur-2xl ${
+          className={`p-6 sm:p-8 md:p-10 rounded-3xl border transition-all backdrop-blur-2xl ${
             isDarkMode
               ? "glass-card border-white/[0.08]"
-              : "glass-card-light border-[#FEC545]/40"
+              : "glass-card-light border-[#E04D75]/40"
           }`}
         >
           <div className="max-w-xl mx-auto flex flex-col items-center text-center gap-5">
-            <div className="w-12 h-12 rounded-2xl bg-[#FEC545]/20 border border-[#FEC545]/40 flex items-center justify-center text-[#FEC545] shadow-lg">
+            <div className="w-12 h-12 rounded-2xl bg-[#E04D75]/20 border border-[#E04D75]/40 flex items-center justify-center text-[#E04D75] shadow-lg">
               <FileText className="w-6 h-6" />
             </div>
 
             <div>
-              <h1 className="text-2xl md:text-3xl font-black tracking-tight text-white mb-2">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-[#2C1A2E] mb-2">
                 Recitation Quiz
               </h1>
-              <p className="text-sm text-slate-300 max-w-md leading-relaxed">
-                Paste or type the passage you want to practice. Click {`$"Generate Quiz"`} to begin.
+              <p className="text-sm text-[#7A526A] max-w-md leading-relaxed">
+                Paste or type the passage you want to practice. Click Generate Quiz to begin.
               </p>
             </div>
 
@@ -135,13 +137,13 @@ export default function PracticeArena({
                 rows={5}
                 className={`w-full p-4 rounded-2xl border text-sm leading-relaxed outline-none transition-all ${
                   isDarkMode
-                    ? "bg-black/50 border-white/15 text-slate-100 placeholder-slate-500 focus:border-[#FEC545] focus:ring-1 focus:ring-[#FEC545]"
-                    : "bg-white border-slate-300 text-black placeholder-slate-400 focus:border-[#FEC545]"
+                    ? "bg-[#1A0D14]/50 border-[#F3B2C0]/15 text-[#F9E0E7] placeholder-[#7A526A] focus:border-[#E04D75] focus:ring-1 focus:ring-[#E04D75]"
+                    : "bg-white border-[#F3BDCB] text-[#2C1A2E] placeholder-[#A88295] focus:border-[#E04D75]"
                 }`}
               />
 
               {inputText.trim() && (
-                <div className="flex items-center justify-between text-xs text-slate-400 mt-2 px-1">
+                <div className="flex items-center justify-between text-xs text-[#7A526A] mt-2 px-1">
                   <span>{inputText.trim().split(/\s+/).filter(Boolean).length} words</span>
                   <span>{splitIntoSentences(inputText.trim()).length} sentence(s)</span>
                 </div>
@@ -156,8 +158,8 @@ export default function PracticeArena({
               onClick={handleGenerateQuiz}
               className={`w-full py-3.5 px-6 rounded-2xl font-bold text-sm tracking-wide transition-all duration-300 flex items-center justify-center gap-2 shadow-xl ${
                 inputText.trim()
-                  ? "bg-[#FEC545] text-black hover:bg-[#FEC545]/90 hover:shadow-[0_0_25px_rgba(254,197,69,0.3)] cursor-pointer transform active:scale-98"
-                  : "bg-white/5 text-slate-600 border border-white/10 cursor-not-allowed opacity-50"
+                  ? "bg-[#E04D75] text-white hover:bg-[#C83B61]/90 hover:shadow-[0_0_25px_rgba(224,77,117,0.3)] cursor-pointer transform active:scale-98"
+                  : "bg-white/5 text-[#7A526A] border border-[#F3BDCB] cursor-not-allowed opacity-50"
               }`}
             >
               <span>Generate Quiz</span>
@@ -172,23 +174,40 @@ export default function PracticeArena({
             className={`p-5 md:p-6 rounded-3xl border transition-all backdrop-blur-2xl ${
               isDarkMode
                 ? "glass-card border-white/[0.08]"
-                : "glass-card-light border-[#FEC545]/40"
+                : "glass-card-light border-[#E04D75]/40"
             }`}
           >
-            <div className="flex items-center justify-between gap-4 mb-4">
-              <h1 className="text-xl md:text-2xl font-black tracking-tight text-white">
-                Recitation Quiz
-              </h1>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-2.5">
+                {/* {onBackToRecitation && (
+                  // <button
+                  //   id="quiz-running-back-btn"
+                  //   onClick={() => { playTapSound(); onBackToRecitation(); }}
+                  //   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border cursor-pointer ${
+                  //     isDarkMode
+                  //       ? "border-white/10 text-[#F3B2C0] hover:bg-white/10"
+                  //       : "border-[#F3BDCB] text-[#7A526A] hover:bg-[#F3BDCB]/40 hover:text-[#2C1A2E]"
+                  //   }`}
+                  //   title="Return to Recitation"
+                  // >
+                  //   <ArrowLeft className="w-3.5 h-3.5" />
+                  //   <span>Back to Recitation</span>
+                  // </button>
+                )} */}
+                <h1 className="text-lg sm:text-xl md:text-2xl font-black tracking-tight text-[#2C1A2E]">
+                  Recitation Quiz
+                </h1>
+              </div>
 
               {/* Edit / Change Reference Text Button */}
               <button
                 onClick={() => setIsEditingText(!isEditingText)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border flex items-center gap-1.5 cursor-pointer ${
                   isEditingText
-                    ? "bg-[#FEC545] text-black border-[#FEC545] font-bold"
+                    ? "bg-[#E04D75] text-white border-[#E04D75] font-bold"
                     : isDarkMode
-                    ? "bg-slate-900/90 text-[#FEC545] border-[#FEC545]/40 hover:border-[#FEC545]"
-                    : "bg-white text-slate-900 border-[#FEC545]/60 hover:border-[#FEC545]"
+                    ? "bg-[#2C1A2E]/90 text-[#E04D75] border-[#E04D75]/40 hover:border-[#E04D75]"
+                    : "bg-white text-[#2C1A2E] border-[#E04D75]/60 hover:border-[#E04D75]"
                 }`}
               >
                 <Edit3 className="w-3.5 h-3.5" />
@@ -198,7 +217,7 @@ export default function PracticeArena({
 
             {/* ── COLLAPSIBLE REFERENCE TEXT EDITOR ───────────────── */}
             {isEditingText && (
-              <div className="mb-4 p-4 rounded-2xl bg-black/40 border border-[#FEC545]/30 fade-slide-up flex flex-col gap-3">
+              <div className="mb-4 p-4 rounded-2xl bg-[#F9E0E7] border border-[#F3BDCB] fade-slide-up flex flex-col gap-3">
                 <textarea
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
@@ -206,8 +225,8 @@ export default function PracticeArena({
                   rows={4}
                   className={`w-full p-3.5 rounded-xl border text-sm leading-relaxed outline-none transition-all ${
                     isDarkMode
-                      ? "bg-black/50 border-white/15 text-slate-100 placeholder-slate-500 focus:border-[#FEC545]"
-                      : "bg-white border-slate-300 text-black placeholder-slate-400 focus:border-[#FEC545]"
+                      ? "bg-[#1A0D14]/50 border-[#F3B2C0]/15 text-[#F9E0E7] placeholder-[#7A526A] focus:border-[#E04D75]"
+                      : "bg-white border-[#F3BDCB] text-[#2C1A2E] placeholder-[#A88295] focus:border-[#E04D75]"
                   }`}
                 />
 
@@ -224,7 +243,7 @@ export default function PracticeArena({
                     type="button"
                     onClick={handleGenerateQuiz}
                     disabled={!inputText.trim()}
-                    className="px-4 py-2 rounded-xl text-xs font-bold bg-[#FEC545] text-black hover:bg-[#FEC545]/90 transition-all cursor-pointer shadow-sm disabled:opacity-50"
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-[#E04D75] text-white hover:bg-[#C83B61]/90 transition-all cursor-pointer shadow-sm disabled:opacity-50"
                   >
                     Save & Regenerate Quiz
                   </button>
@@ -233,30 +252,30 @@ export default function PracticeArena({
             )}
 
             {/* ── SIMPLIFIED MINIMAL MODE SWITCHER ─────────────────── */}
-            <div className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-black/40 border border-white/10">
+            <div className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-[#F9E0E7] border border-[#F3BDCB]">
               {/* Option 1: Read & Tap */}
               <button
                 id="tab-read-and-tap"
                 onClick={() => handleModeToggle("read-and-tap")}
                 className={`py-3 px-3 rounded-xl text-left transition-all duration-300 cursor-pointer flex flex-col justify-center ${
                   activePracticeMode === "read-and-tap"
-                    ? "bg-[#FEC545]/15 border border-[#FEC545] shadow-[0_0_15px_rgba(254,197,69,0.15)]"
-                    : "border border-transparent hover:bg-white/[0.04] text-slate-400"
+                    ? "bg-white border border-[#F3BDCB] shadow-sm"
+                    : "border border-transparent hover:bg-white/60 text-[#7A526A]"
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <span
                     className={`font-bold text-xs flex items-center gap-1 ${
                       activePracticeMode === "read-and-tap"
-                        ? "text-[#FEC545]"
-                        : "text-slate-300"
+                        ? "text-[#E04D75]"
+                        : "text-[#7A526A]"
                     }`}
                   >
                     <Layers className="w-3 h-3 flex-shrink-0" />
                     <span>Read & Tap</span>
                   </span>
                   {activePracticeMode === "read-and-tap" && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#FEC545] animate-pulse flex-shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#E04D75] animate-pulse flex-shrink-0" />
                   )}
                 </div>
                 <span className="text-[10px] opacity-70 mt-0.5">Word Bank</span>
@@ -268,23 +287,23 @@ export default function PracticeArena({
                 onClick={() => handleModeToggle("progressive-recite")}
                 className={`py-3 px-3 rounded-xl text-left transition-all duration-300 cursor-pointer flex flex-col justify-center ${
                   activePracticeMode === "progressive-recite"
-                    ? "bg-[#FEC545]/15 border border-[#FEC545] shadow-[0_0_15px_rgba(254,197,69,0.15)]"
-                    : "border border-transparent hover:bg-white/[0.04] text-slate-400"
+                    ? "bg-white border border-[#F3BDCB] shadow-sm"
+                    : "border border-transparent hover:bg-white/60 text-[#7A526A]"
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <span
                     className={`font-bold text-xs flex items-center gap-1 ${
                       activePracticeMode === "progressive-recite"
-                        ? "text-[#FEC545]"
-                        : "text-slate-300"
+                        ? "text-[#E04D75]"
+                        : "text-[#7A526A]"
                     }`}
                   >
                     <Sparkles className="w-3 h-3 flex-shrink-0" />
                     <span>Progressive</span>
                   </span>
                   {activePracticeMode === "progressive-recite" && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#FEC545] animate-pulse flex-shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#E04D75] animate-pulse flex-shrink-0" />
                   )}
                 </div>
                 <span className="text-[10px] opacity-70 mt-0.5">Disappearing</span>
@@ -296,23 +315,23 @@ export default function PracticeArena({
                 onClick={() => handleModeToggle("mcq-smart-checks")}
                 className={`py-3 px-3 rounded-xl text-left transition-all duration-300 cursor-pointer flex flex-col justify-center ${
                   activePracticeMode === "mcq-smart-checks"
-                    ? "bg-[#FEC545]/15 border border-[#FEC545] shadow-[0_0_15px_rgba(254,197,69,0.15)]"
-                    : "border border-transparent hover:bg-white/[0.04] text-slate-400"
+                    ? "bg-white border border-[#F3BDCB] shadow-sm"
+                    : "border border-transparent hover:bg-white/60 text-[#7A526A]"
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <span
                     className={`font-bold text-xs flex items-center gap-1 ${
                       activePracticeMode === "mcq-smart-checks"
-                        ? "text-[#FEC545]"
-                        : "text-slate-300"
+                        ? "text-[#E04D75]"
+                        : "text-[#7A526A]"
                     }`}
                   >
                     <BrainCircuit className="w-3 h-3 flex-shrink-0" />
                     <span>MCQ Quiz</span>
                   </span>
                   {activePracticeMode === "mcq-smart-checks" && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#FEC545] animate-pulse flex-shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#E04D75] animate-pulse flex-shrink-0" />
                   )}
                 </div>
                 <span className="text-[10px] opacity-70 mt-0.5">Smart Checks</span>
@@ -328,6 +347,7 @@ export default function PracticeArena({
               onRetry={handleRetry}
               onNextPassage={handleRetry}
               onSwitchMode={handleSwitchMode}
+              onReturnToArena={onBackToRecitation}
             />
           ) : activePracticeMode === "read-and-tap" ? (
             <ReadAndTapMode

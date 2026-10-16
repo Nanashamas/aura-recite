@@ -69,7 +69,7 @@ export default function useVerifyRecitation() {
 
       // Handle Rate Limiting (429) cleanly
       if (err.response?.status === 429) {
-        setError("You are testing recitations quickly! Please wait a moment before submitting again.");
+        setError("You've reached the daily beta trial limit! Contact us to unlock unlimited access.");
         return;
       }
 
