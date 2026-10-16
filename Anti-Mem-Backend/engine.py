@@ -231,13 +231,13 @@ _TITLE_WORDS: Set[str] = {
 # ---------------------------------------------------------------------------
 
 try:
-    nlp = spacy.load("en_core_web_md")
+    nlp = spacy.load("en_core_web_sm")
 except OSError:
     raise OSError(
-        "spaCy model not found. Run: python -m spacy download en_core_web_md"
+        "spaCy model not found. Run: python -m spacy download en_core_web_sm"
     )
 
-nlp_fast = spacy.load("en_core_web_md", disable=["parser", "ner"])
+nlp_fast = spacy.load("en_core_web_sm", disable=["parser", "ner"])
 
 
 # ---------------------------------------------------------------------------

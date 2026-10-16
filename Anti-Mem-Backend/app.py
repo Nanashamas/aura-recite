@@ -70,7 +70,7 @@ def extract_text():
 
         # Call Gemini 3.5 Flash via official SDK
         response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
+            model="gemini-3.5-flash",
             contents=[image, system_instruction],
             config=types.GenerateContentConfig(
                 temperature=0.0  # Force deterministic extraction and prevent hallucinations

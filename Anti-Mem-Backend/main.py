@@ -251,9 +251,8 @@ async def transcribe_audio_with_gemini(
     # Prioritize fastest models first
     candidate_models = [
         "gemini-3.5-transcribe",
-        "gemini-3.5-flash-lite",
-        # "gemini-3.1-flash-lite",
-        # "gemini-1.5-flash",
+        "gemini-3.5-flash",
+       
     ]
     
     last_error = None
@@ -333,7 +332,7 @@ async def transcribe_audio_with_gemini(
     "/verify-recitation/",
     summary="Batch Recitation Verification",
     description=(
-        "Transcribes an uploaded audio file via Gemini Flash-Lite and evaluates it locally against the reference text. "
+        "Transcribes an uploaded audio file via Gemini Flash and evaluates it locally against the reference text. "
         "Supports 'strict', 'semantic', and 'smart' evaluation modes."
     ),
 )
