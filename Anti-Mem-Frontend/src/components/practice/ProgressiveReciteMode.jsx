@@ -442,12 +442,29 @@ export default function ProgressiveReciteMode({
       inputWords = tokens.map((_, idx) => (blankValues[idx] || "").trim());
     }
 
+    // 1. Retrieve all learned overrides from localStorage
+    let savedOverrides = {};
+    try {
+      savedOverrides = JSON.parse(localStorage.getItem("aura_recitation_overrides") || "{}");
+    } catch (e) {
+      savedOverrides = {};
+    }
+
     const results = [];
     let correctCount = 0;
 
     tokens.forEach((token, idx) => {
       const userWord = inputWords[idx] || "";
-      const isMatch = cleanWord(userWord) === token.cleanWord;
+      const cleanedUser = cleanWord(userWord);
+      const cleanedTarget = token.cleanWord;
+
+      // 2. Direct match OR previously learned phonetic/spelling variation
+      const isExactMatch = cleanedUser === cleanedTarget;
+      const isOverrideMatch =
+        savedOverrides[cleanedUser] === cleanedTarget ||
+        savedOverrides[cleanedTarget] === cleanedUser;
+
+      const isMatch = isExactMatch || isOverrideMatch;
 
       if (!userWord) {
         results.push({
@@ -464,6 +481,7 @@ export default function ProgressiveReciteMode({
           expected: token.word,
           userValue: userWord,
           status: "correct",
+          overridden: isOverrideMatch && !isExactMatch,
           isHidden: true,
         });
       } else {
@@ -490,27 +508,24 @@ export default function ProgressiveReciteMode({
       }
     }
 
-    const scorePct = Math.round((correctCount / tokens.length) * 100);
+    // 3. Compute accuracy score and update round completion state
+    const totalWords = tokens.length || 1;
+    const computedScore = Math.min(100, Math.round((correctCount / totalWords) * 100));
+
     setEvaluatedResults(results);
-    setRoundScore(scorePct);
+    setRoundScore(computedScore);
+    setRoundScores((prev) => {
+      const next = [...prev];
+      next[currentRoundIndex] = computedScore;
+      return next;
+    });
 
-    const updated = [...roundScores];
-    updated[currentRoundIndex] = scorePct;
-    setRoundScores(updated);
-
-    if (scorePct >= 75) {
+    if (computedScore >= 80 || correctCount === totalWords) {
       setIsRoundPassed(true);
-      playSuccessChime();
-      const quote =
-        MOTIVATIONAL_TOASTS[
-          Math.floor(Math.random() * MOTIVATIONAL_TOASTS.length)
-        ];
-      setToastMessage(`${quote} (${scorePct}% accuracy)`);
+      setToastMessage(`Stage 3 Passed with ${computedScore}% accuracy!`);
       setToastType("success");
     } else {
-      playErrorBuzz();
-      // Exact required error banner text
-      setToastMessage(`Accuracy: ${scorePct}%. Review the correct words and try again!`);
+      setToastMessage(`Evaluation complete (${computedScore}%). Tap any misheard word to verify.`);
       setToastType("error");
     }
   };
@@ -543,10 +558,74 @@ export default function ProgressiveReciteMode({
     return speechTranscript.trim().split(/\s+/).filter(Boolean);
   }, [stage3InputMode, speechTranscript]);
 
+
+const handleStage3Override = async (index, expectedWord, spokenWord) => {
+  const expected = (expectedWord || tokens[index]?.word || "").trim().toLowerCase();
+  const spoken = (spokenWord || "").trim().toLowerCase();
+
+  // 1. Save locally in localStorage so the app learns it permanently across sessions
+  if (expected && spoken) {
+    try {
+      const stored = JSON.parse(localStorage.getItem("aura_recitation_overrides") || "{}");
+      stored[spoken] = expected;
+      localStorage.setItem("aura_recitation_overrides", JSON.stringify(stored));
+    } catch (e) {
+      console.error("Failed to save local override:", e);
+    }
+  }
+
+  // 2. Persist to your Railway backend
+  try {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://aura-recite-production.up.railway.app";
+    await fetch(`${apiUrl}/api/recitation/override`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ expected, spoken }),
+    });
+  } catch (err) {
+    console.error("Failed to sync backend override:", err);
+  }
+
+  // 3. Update evaluation state and recalculate the score (the note)
+  if (evaluatedResults) {
+    const updated = [...evaluatedResults];
+    if (updated[index]) {
+      updated[index] = {
+        ...updated[index],
+        status: "correct",
+        overridden: true,
+      };
+      setEvaluatedResults(updated);
+
+      // Recalculate the percentage score based on total tokens
+      const correctCount = updated.filter(
+        (r) => r.status === "correct" || r.overridden
+      ).length;
+      const totalWords = tokens.length || 1;
+      const newScore = Math.min(100, Math.round((correctCount / totalWords) * 100));
+
+      // Update both the current round score and the round stepper progress
+      setRoundScore(newScore);
+      setRoundScores((prev) => {
+        const next = [...prev];
+        next[currentRoundIndex] = newScore;
+        return next;
+      });
+
+      // If passing threshold is reached (e.g. >= 80% or all words passed)
+      if (newScore >= 80 || correctCount === totalWords) {
+        setIsRoundPassed(true);
+        setToastMessage(`Score updated to ${newScore}%! Round passed.`);
+        setToastType("success");
+      }
+    }
+  }
+};
+
   return (
-    <div className="w-full flex flex-col gap-5 fade-slide-up">
+    <div className="w-full flex flex-col gap-3 fade-slide-up">
       {/* ── UNIFIED 3-SEGMENT PROGRESS STEPPER ────────────────── */}
-      <div className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-[#F9E0E7] border border-[#F3BDCB]">
+      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#F9E0E7] border border-[#F3BDCB]">
         {ROUND_CONFIGS.map((step, i) => {
           const isCurrent = i === currentRoundIndex;
           const isCompleted = i < currentRoundIndex || (isCurrent && isRoundPassed);
@@ -559,9 +638,9 @@ export default function ProgressiveReciteMode({
                 playTapSound();
                 setCurrentRoundIndex(i);
               }}
-              className={`py-2.5 px-3 rounded-xl border text-center transition-all cursor-pointer flex items-center justify-between gap-1.5 ${
+              className={`py-1.5 px-2.5 rounded-lg border text-center transition-all cursor-pointer flex items-center justify-between gap-1.5 ${
                 isCurrent
-                  ? "border-[#E04D75] bg-[#E04D75]/15 shadow-[0_0_15px_rgba(224,77,117,0.15)] text-[#E04D75] font-bold"
+                  ? "border-[#E04D75] bg-[#E04D75]/15 shadow-xs text-[#E04D75] font-bold"
                   : isCompleted
                   ? "border-pink-500/40 bg-pink-950/20 text-pink-300 font-semibold"
                   : isDarkMode
@@ -582,28 +661,28 @@ export default function ProgressiveReciteMode({
 
       {/* ── ANCHOR PROMPT: PREVIOUS SENTENCE (ICON AUDIO BUTTON) ── */}
       {currentUnit?.anchor && (
-        <div className="flex items-center justify-between p-4 mb-4 rounded-xl bg-[#FCE7EC] border border-[#F3BDCB]">
-    <div>
-      <span className="block text-[11px] font-bold uppercase tracking-wider text-[#7A526A] mb-1">
-        Previous Sentence:
-      </span>
-      <p className="text-sm font-medium text-[#2C1A2E] italic">
-        &ldquo;{currentUnit.anchor}&rdquo;
-      </p>
-    </div>
+        <div className="flex items-center justify-between py-1.5 px-3 rounded-xl bg-[#FCE7EC] border border-[#F3BDCB] gap-2 text-xs">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 truncate">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#7A526A] shrink-0">
+              Previous Sentence:
+            </span>
+            <p className="text-xs font-medium text-[#2C1A2E] italic truncate">
+              &ldquo;{currentUnit.anchor}&rdquo;
+            </p>
+          </div>
 
           {/* Icon-Only Audio Button */}
           <button
             id="play-anchor-audio-btn"
             onClick={handlePlayAnchor}
-            className={`p-2 rounded-xl transition-all shadow-sm active:scale-95 cursor-pointer flex-shrink-0 ${
+            className={`p-1.5 rounded-lg transition-all shadow-xs active:scale-95 cursor-pointer shrink-0 ${
               isAnchorPlaying
                 ? "bg-rose-500 text-white animate-pulse"
-                : "bg-[#E04D75] text-white hover:bg-[#C83B61]/90 hover:shadow-[0_0_15px_rgba(224,77,117,0.3)]"
+                : "bg-[#E04D75] text-white hover:bg-[#C83B61]/90"
             }`}
             title={isAnchorPlaying ? "Stop Audio" : "Play audio"}
           >
-            {isAnchorPlaying ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            {isAnchorPlaying ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
           </button>
         </div>
       )}
@@ -611,7 +690,7 @@ export default function ProgressiveReciteMode({
       {/* ── STAGES 1 & 2: INLINE NON-LINEAR BLANK INPUTS WITH ATTACHED STATIC PUNCTUATION ── */}
       {currentRoundIndex < 2 && (
         <div
-          className={`p-6 rounded-2xl border transition-all ${
+          className={`p-3.5 sm:p-4 rounded-2xl border transition-all ${
             isDarkMode
               ? "glass-card border-white/[0.08]"
               : "glass-card-light border-[#E04D75]/30"
@@ -719,14 +798,14 @@ export default function ProgressiveReciteMode({
       {/* ── STAGE 3: 100% BLIND FULL SENTENCE (Voice or Non-Linear Typing) ── */}
       {currentRoundIndex === 2 && (
         <div
-          className={`p-6 rounded-2xl border transition-all ${
+          className={`p-3.5 sm:p-4 rounded-2xl border transition-all ${
             isDarkMode
               ? "glass-card border-white/[0.08]"
               : "glass-card-light border-[#E04D75]/30"
           }`}
         >
           {/* Header & Mode Switcher */}
-          <div className="flex items-center justify-end mb-4">
+          <div className="flex items-center justify-end mb-2.5">
             {/* Switcher: Voice vs Type */}
             <div
               className={`flex items-center p-0.5 rounded-xl border text-xs font-semibold ${
@@ -739,7 +818,7 @@ export default function ProgressiveReciteMode({
                   setStage3InputMode("voice");
                   setEvaluatedResults(null);
                 }}
-                className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                   stage3InputMode === "voice"
                     ? "bg-[#E04D75] text-white shadow-sm font-bold"
                     : "text-[#7A526A] hover:text-[#2C1A2E]"
@@ -755,7 +834,7 @@ export default function ProgressiveReciteMode({
                   if (isRecording) stopVoiceRecording();
                   setEvaluatedResults(null);
                 }}
-                className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                   stage3InputMode === "type"
                     ? "bg-[#E04D75] text-white shadow-sm font-bold"
                     : "text-[#7A526A] hover:text-[#2C1A2E]"
@@ -770,7 +849,7 @@ export default function ProgressiveReciteMode({
           {/* ══ STAGE 3 INTERACTIVE BLANKS / VISUAL REAL-TIME SLOTS ══ */}
           {stage3InputMode === "type" ? (
             /* Mode A: Interactive Non-Linear Blank Typing for All Words with Attached Static Punctuation */
-            <div className="flex flex-wrap gap-x-2 gap-y-3 items-center leading-loose text-base font-serif py-2">
+            <div className="flex flex-wrap gap-x-2 gap-y-2.5 items-center leading-loose text-base font-serif py-1">
               {tokens.map((token, idx) => {
                 const evalItem = evaluatedResults?.[idx];
                 const isCorrect = evalItem?.status === "correct";
@@ -801,7 +880,7 @@ export default function ProgressiveReciteMode({
                         style={{
                           width: `${Math.max(68, Math.min(140, token.letterCount * 12 + 28))}px`,
                         }}
-                        className={`h-9 px-2.5 text-center text-sm font-sans font-bold rounded-xl border transition-all outline-none ${
+                        className={`h-8 px-2.5 text-center text-xs sm:text-sm font-sans font-bold rounded-xl border transition-all outline-none ${
                           isCorrect
                             ? "bg-pink-500/20 border-pink-500/60 text-pink-300 shadow-[0_0_12px_rgba(236,72,153,0.2)]"
                             : isIncorrect || isMissing
@@ -837,8 +916,8 @@ export default function ProgressiveReciteMode({
             </div>
           ) : (
             /* Mode B: Voice Recitation with Live Slot Streaming & Attached Static Punctuation */
-            <div className="flex flex-col gap-5">
-              <div className="min-h-[100px] p-4 rounded-xl border border-dashed flex flex-wrap items-center gap-2.5 bg-[#F9E0E7] border-[#F3BDCB]">
+            <div className="flex flex-col gap-3">
+              <div className="min-h-[50px] p-2.5 rounded-xl border border-dashed flex flex-wrap items-center gap-2 bg-[#F9E0E7] border-[#F3BDCB]">
                 {tokens.map((token, idx) => {
                   const streamedWord = stage3StreamedWords[idx];
 
@@ -851,11 +930,11 @@ export default function ProgressiveReciteMode({
                       )}
 
                       {streamedWord ? (
-                        <div className="px-3 py-1.5 rounded-xl text-sm font-semibold bg-[#E04D75] text-white border border-[#E04D75] shadow-md chip-pop flex items-center">
+                        <div className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#E04D75] text-white border border-[#E04D75] shadow-xs chip-pop flex items-center">
                           <span>{streamedWord}</span>
                         </div>
                       ) : (
-                        <div className="h-9 min-w-[50px] px-2.5 rounded-xl border border-dashed border-[#F3B2C0]/15 bg-white/[0.02] flex flex-col items-center justify-center text-xs font-mono text-[#7A526A]">
+                        <div className="h-8 min-w-[42px] px-2 rounded-lg border border-dashed border-[#F3B2C0]/15 bg-white/[0.02] flex flex-col items-center justify-center text-xs font-mono text-[#7A526A]">
                           <span className="text-[9px] text-[#E04D75] font-bold">{token.letterCount}L</span>
                         </div>
                       )}
@@ -871,20 +950,20 @@ export default function ProgressiveReciteMode({
               </div>
 
               {/* Live Mic Button & Waveform */}
-              <div className="flex flex-col items-center gap-4 py-2">
+              <div className="flex flex-col items-center gap-2 py-1">
                 <button
                   id="stage3-mic-toggle-btn"
                   onClick={isRecording ? stopVoiceRecording : startVoiceRecording}
-                  className={`relative w-20 h-20 rounded-full flex items-center justify-center transition-all duration-300 transform active:scale-95 shadow-xl cursor-pointer ${
+                  className={`relative w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300 transform active:scale-95 shadow-md cursor-pointer ${
                     isRecording
-                      ? "bg-rose-500 text-white mic-pulse shadow-[0_0_35px_rgba(244,63,94,0.6)]"
-                      : "bg-[#E04D75] text-white hover:bg-[#C83B61]/90 shadow-[0_0_25px_rgba(224,77,117,0.3)]"
+                      ? "bg-rose-500 text-white mic-pulse shadow-[0_0_25px_rgba(244,63,94,0.6)]"
+                      : "bg-[#E04D75] text-white hover:bg-[#C83B61]/90 shadow-[0_0_15px_rgba(224,77,117,0.3)]"
                   }`}
                 >
                   {isRecording ? (
-                    <MicOff className="w-8 h-8" />
+                    <MicOff className="w-6 h-6" />
                   ) : (
-                    <Mic className="w-8 h-8" />
+                    <Mic className="w-6 h-6" />
                   )}
                 </button>
 
@@ -894,13 +973,13 @@ export default function ProgressiveReciteMode({
 
                 {/* Dynamic Waveform Visualizer */}
                 {isRecording && (
-                  <div className="flex items-center gap-1.5 h-8">
+                  <div className="flex items-center gap-1 h-6">
                     {Array.from({ length: 16 }).map((_, i) => (
                       <div
                         key={i}
                         className="w-1.5 rounded-full bg-gradient-to-t from-[#E04D75] to-[#F3B2C0] transition-all duration-75"
                         style={{
-                          height: `${Math.max(6, Math.min(32, liveVolume * (0.4 + Math.sin(i + Date.now() / 180) * 0.6)))}px`,
+                          height: `${Math.max(4, Math.min(24, liveVolume * (0.4 + Math.sin(i + Date.now() / 180) * 0.6)))}px`,
                         }}
                       />
                     ))}
@@ -910,25 +989,25 @@ export default function ProgressiveReciteMode({
             </div>
           )}
 
-          {/* ══ STAGE 3 RESULTS ACCURACY DIFF DISPLAY ══ */}
+        {/* ══ STAGE 3 RESULTS ACCURACY DIFF DISPLAY ══ */}
           {evaluatedResults && (
-            <div className="mt-5 p-4 rounded-2xl bg-[#F9E0E7] border border-[#F3BDCB] fade-slide-up">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#7A526A] mb-3 flex items-center justify-between">
+            <div className="mt-3 p-3 rounded-xl bg-[#F9E0E7] border border-[#F3BDCB] fade-slide-up">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#7A526A] mb-2 flex items-center justify-between">
                 <span>Accuracy Result</span>
                 <span className="text-xs font-mono text-[#E04D75] font-bold">
                   {roundScore}% Score
                 </span>
               </div>
 
-              <div className="flex flex-wrap gap-2 items-center">
+              <div className="flex flex-wrap gap-1.5 items-center">
                 {evaluatedResults
                   .filter((item) => item.userValue && item.userValue.trim().length > 0)
                   .map((item, idx) => {
-                    const isCorrect = item.status === "correct";
+                    const isCorrect = item.status === "correct" || item.overridden;
                     return (
                       <div
                         key={`eval-diff-${idx}`}
-                        className={`px-3 py-1.5 rounded-xl text-sm font-semibold shadow-sm border ${
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold shadow-xs border inline-flex items-center gap-1.5 ${
                           isCorrect
                             ? "bg-pink-500/20 text-pink-300 border-pink-500/50"
                             : "bg-rose-500/20 text-rose-300 border-rose-500/50"
@@ -936,6 +1015,24 @@ export default function ProgressiveReciteMode({
                         title={!isCorrect && item.expected ? `Expected: "${item.expected}"` : "Correct"}
                       >
                         <span>{item.userValue}</span>
+                        {item.overridden && (
+                          <span className="text-[10px] font-black text-[#1B5E20] dark:text-[#A5D6A7]">✓</span>
+                        )}
+
+                        {!isCorrect && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleStage3Override(idx, item.expected, item.userValue);
+                            }}
+                            className="ml-1 px-1.5 py-0.5 text-[9px] font-bold rounded bg-[#E04D75] text-white hover:bg-[#C83B61] active:scale-95 transition-all shadow-xs cursor-pointer flex items-center gap-1"
+                            title="Tap if you pronounced this correctly"
+                          >
+                            <span>✓</span>
+                            <span>I said this correctly</span>
+                          </button>
+                        )}
                       </div>
                     );
                   })}
@@ -946,10 +1043,10 @@ export default function ProgressiveReciteMode({
       )}
 
       {/* ── MOTIVATIONAL TOAST & SUBMIT / ADVANCE ACTIONS ───────── */}
-      <div className="flex flex-col items-center gap-3">
+      <div className="flex flex-col items-center gap-2 mt-1">
         {toastMessage && (
           <div
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 fade-slide-up shadow-lg border ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 fade-slide-up shadow-md border ${
               toastType === "success"
                 ? "bg-pink-950/80 border-pink-500/40 text-pink-300"
                 : toastType === "error"
@@ -958,17 +1055,17 @@ export default function ProgressiveReciteMode({
             }`}
           >
             {toastType === "success" ? (
-              <Sparkles className="w-4 h-4 text-pink-400 flex-shrink-0" />
+              <Sparkles className="w-3.5 h-3.5 text-pink-400 flex-shrink-0" />
             ) : toastType === "error" ? (
-              <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+              <AlertCircle className="w-3.5 h-3.5 text-rose-400 flex-shrink-0" />
             ) : (
-              <Lightbulb className="w-4 h-4 text-[#E04D75] flex-shrink-0" />
+              <Lightbulb className="w-3.5 h-3.5 text-[#E04D75] flex-shrink-0" />
             )}
             <span>{toastMessage}</span>
           </div>
         )}
 
-        <div className="w-full max-w-md flex items-center gap-3">
+        <div className="w-full flex items-center gap-2">
           {!isRoundPassed ? (
             <button
               id="submit-recitation-btn"
@@ -977,9 +1074,9 @@ export default function ProgressiveReciteMode({
                   ? handleEvaluateStage12
                   : handleEvaluateStage3
               }
-              className="flex-1 py-3.5 px-6 rounded-2xl font-bold text-sm bg-[#E04D75] text-white hover:bg-[#C83B61]/90 shadow-xl hover:shadow-[0_0_25px_rgba(224,77,117,0.3)] transition-all transform active:scale-98 cursor-pointer flex items-center justify-center gap-2"
+              className="flex-1 py-2.5 px-5 rounded-xl font-bold text-xs sm:text-sm bg-[#E04D75] text-white hover:bg-[#C83B61]/90 shadow-md transition-all transform active:scale-98 cursor-pointer flex items-center justify-center gap-2"
             >
-              <Check className="w-4 h-4 text-[#2C1A2E]" />
+              <Check className="w-4 h-4 text-white" />
               <span>
                 {currentRoundIndex < 2 ? "Check Blanks" : "Evaluate Recitation"}
               </span>
@@ -988,9 +1085,9 @@ export default function ProgressiveReciteMode({
             <button
               id="proceed-round-btn"
               onClick={handleProceedNextRound}
-              className="flex-1 py-3.5 px-6 rounded-2xl font-bold text-sm bg-[#E04D75] text-white hover:bg-[#C83B61] shadow-[0_0_25px_rgba(236,72,153,0.4)] transition-all transform active:scale-98 cursor-pointer flex items-center justify-center gap-2"
+              className="flex-1 py-2.5 px-5 rounded-xl font-bold text-xs sm:text-sm bg-[#E04D75] text-white hover:bg-[#C83B61] shadow-md transition-all transform active:scale-98 cursor-pointer flex items-center justify-center gap-2"
             >
-              <CheckCircle2 className="w-4 h-4 text-[#2C1A2E]" />
+              <CheckCircle2 className="w-4 h-4 text-white" />
               <span>
                 {currentRoundIndex < 2
                   ? `Proceed to Round ${currentRoundIndex + 2}`

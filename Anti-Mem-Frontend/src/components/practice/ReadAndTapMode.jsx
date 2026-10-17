@@ -382,10 +382,10 @@ export default function ReadAndTapMode({
   );
 
   return (
-    <div className="w-full flex flex-col gap-5 fade-slide-up">
+    <div className="w-full flex flex-col gap-2.5 fade-slide-up">
       {/* ── TOP PROGRESS TRACKER ──────────────────────────────── */}
       {(passage?.units?.length || 1) > 1 && (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between text-xs font-semibold text-[#7A526A]">
             <span>
               Sentence {unitIndex + 1} of {passage?.units?.length || 1}
@@ -403,11 +403,11 @@ export default function ReadAndTapMode({
 
       {/* ── ANCHOR PROMPT: PREVIOUS SENTENCE ─────────────────── */}
       {currentUnit?.anchor && (
-        <div className="mb-1 p-4 rounded-xl bg-[#FCE7EC] border border-[#F3BDCB]">
-          <span className="block text-[11px] font-bold uppercase tracking-wider text-[#7A526A] mb-1">
+        <div className="py-1.5 px-3 rounded-xl bg-[#FCE7EC] border border-[#F3BDCB] flex flex-wrap sm:flex-nowrap items-center gap-1.5 text-xs">
+          <span className="font-bold uppercase tracking-wider text-[10px] text-[#7A526A] shrink-0">
             Previous Sentence:
           </span>
-          <p className="text-sm font-medium text-[#2C1A2E] italic">
+          <p className="font-medium text-[#2C1A2E] italic text-xs leading-snug">
             &ldquo;{currentUnit.anchor}&rdquo;
           </p>
         </div>
@@ -415,15 +415,14 @@ export default function ReadAndTapMode({
 
       {/* ── SENTENCE BLANK SLOTS ASSEMBLY AREA (DRAG & DROP CONTAINER) ── */}
       <div
-        className={`p-5 sm:p-6 rounded-2xl border transition-all relative overflow-hidden backdrop-blur-2xl ${
-          isCheckSuccess
+        className={`p-3 sm:p-3.5 rounded-2xl border transition-all relative overflow-hidden backdrop-blur-2xl ${isCheckSuccess
             ? "border-pink-500/50 bg-pink-950/20 shadow-[0_0_30px_rgba(236,72,153,0.15)]"
             : isDarkMode
-            ? "glass-card border-white/[0.08]"
-            : "glass-card-light border-[#E04D75]/40"
-        }`}
+              ? "glass-card border-white/[0.08]"
+              : "glass-card-light border-[#E04D75]/40"
+          }`}
       >
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center justify-between mb-2">
           <div className="text-xs font-bold text-[#E04D75] flex items-center gap-1.5">
             <Layers className="w-3.5 h-3.5" />
             <span>
@@ -455,7 +454,7 @@ export default function ReadAndTapMode({
 
         {/* Slot Box Container with Attached Static Punctuation & Drop Zones */}
         <div
-          className="min-h-[110px] p-4 rounded-xl border border-dashed flex flex-wrap items-center gap-x-2.5 gap-y-3.5 transition-all duration-300 bg-[#F9E0E7] border-[#F3BDCB]"
+          className="min-h-[50px] p-2 rounded-xl border border-dashed flex flex-wrap items-center gap-x-2 gap-y-2 transition-all duration-300 bg-[#F9E0E7] border-[#F3BDCB]"
           onDragOver={(e) => {
             e.preventDefault();
             e.dataTransfer.dropEffect = "move";
@@ -498,17 +497,16 @@ export default function ReadAndTapMode({
                     draggable={!isCheckSuccess}
                     onDragStart={(e) => handleDragStart(e, placed, "placed", index)}
                     onDragEnd={handleDragEnd}
-                    className={`group/chip relative min-h-[42px] px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-200 cursor-grab active:cursor-grabbing select-none flex items-center gap-1.5 shadow-md active:scale-95 ${
-                      isTargetedDrop
+                    className={`group/chip relative min-h-[32px] px-2.5 py-1 rounded-lg font-medium text-xs transition-all duration-200 cursor-grab active:cursor-grabbing select-none flex items-center gap-1.5 shadow-xs active:scale-95 ${isTargetedDrop
                         ? "ring-2 ring-[#E04D75] scale-105"
                         : isShaking
-                        ? "shake bg-rose-950/80 border border-rose-500 text-rose-200 shadow-[0_0_15px_rgba(244,63,94,0.4)]"
-                        : isCheckSuccess
-                        ? "bg-pink-500/20 border border-pink-500/60 text-pink-300"
-                        : isDarkMode
-                        ? "bg-[#E04D75] text-white hover:bg-[#C83B61]/90 border border-[#E04D75]"
-                        : "bg-[#E04D75] text-white hover:brightness-105 border border-[#E04D75]"
-                    }`}
+                          ? "shake bg-rose-950/80 border border-rose-500 text-rose-200 shadow-[0_0_15px_rgba(244,63,94,0.4)]"
+                          : isCheckSuccess
+                            ? "bg-pink-500/20 border border-pink-500/60 text-pink-300"
+                            : isDarkMode
+                              ? "bg-[#E04D75] text-white hover:bg-[#C83B61]/90 border border-[#E04D75]"
+                              : "bg-[#E04D75] text-white hover:brightness-105 border border-[#E04D75]"
+                      }`}
                     title="Drag to reposition, or tap '✕' to return to bank"
                   >
                     {!isCheckSuccess && (
@@ -534,15 +532,14 @@ export default function ReadAndTapMode({
                   <button
                     type="button"
                     onClick={() => handleSelectSlotIndex(index)}
-                    className={`min-h-[42px] h-[42px] min-w-[54px] px-3.5 rounded-xl border border-dashed flex items-center justify-center text-xs font-mono transition-all cursor-pointer ${
-                      isTargetedDrop
+                    className={`min-h-[32px] h-[32px] min-w-[38px] px-2 rounded-lg border border-dashed flex items-center justify-center text-xs font-mono transition-all cursor-pointer ${isTargetedDrop
                         ? "border-[#E04D75] bg-[#E04D75]/20 text-[#E04D75] ring-2 ring-[#E04D75] scale-105 shadow-md"
                         : isSelectedInsertion
-                        ? "border-[#E04D75] bg-[#E04D75]/15 text-[#E04D75] ring-1 ring-[#E04D75]"
-                        : isDarkMode
-                        ? "border-[#F3B2C0]/25 bg-white/[0.02] text-[#7A526A] hover:border-[#E04D75] hover:bg-[#E04D75]/10"
-                        : "border-[#F3BDCB] bg-white/40 text-[#7A526A] hover:border-[#E04D75] hover:bg-white"
-                    }`}
+                          ? "border-[#E04D75] bg-[#E04D75]/15 text-[#E04D75] ring-1 ring-[#E04D75]"
+                          : isDarkMode
+                            ? "border-[#F3B2C0]/25 bg-white/[0.02] text-[#7A526A] hover:border-[#E04D75] hover:bg-[#E04D75]/10"
+                            : "border-[#F3BDCB] bg-white/40 text-[#7A526A] hover:border-[#E04D75] hover:bg-white"
+                      }`}
                     title={`Click to set insert position at slot ${index + 1}`}
                   >
                     {isSelectedInsertion ? (
@@ -566,19 +563,18 @@ export default function ReadAndTapMode({
 
       {/* ── WORD CHIPS POOL (BANK & DROP ZONE TO RETURN) ──────── */}
       <div
-        className={`p-5 rounded-2xl border transition-all ${
-          isOverBank
+        className={`p-3 sm:p-3.5 rounded-2xl border transition-all ${isOverBank
             ? "border-[#E04D75] bg-[#E04D75]/10 ring-2 ring-[#E04D75]/40"
             : isDarkMode
-            ? "glass-card border-white/[0.06]"
-            : "glass-card-light border-[#E04D75]/30"
-        }`}
+              ? "glass-card border-white/[0.06]"
+              : "glass-card-light border-[#E04D75]/30"
+          }`}
         onDragOver={handleDragOverBank}
         onDragLeave={handleDragLeaveBank}
         onDrop={handleDropOnBank}
       >
-        <div className="flex items-center justify-between mb-2.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#7A526A]">
+        <div className="flex items-center justify-between mb-1.5">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#7A526A]">
             Word Bank {isOverBank && "• Drop word here to return"}
           </span>
 
@@ -595,9 +591,9 @@ export default function ReadAndTapMode({
         </div>
 
         {/* Bank Chips Grid (Pure Words Only, Draggable & Clickable) */}
-        <div className="flex flex-wrap gap-2.5 min-h-[65px] items-center">
+        <div className="flex flex-wrap gap-1.5 min-h-[38px] items-center">
           {bankChips.length === 0 ? (
-            <div className="w-full text-center py-2 text-xs text-[#7A526A] italic">
+            <div className="w-full text-center py-1 text-xs text-[#7A526A] italic">
               All words placed! Review above and tap &ldquo;Check Sentence&rdquo; to verify.
             </div>
           ) : (
@@ -608,11 +604,10 @@ export default function ReadAndTapMode({
                 onDragStart={(e) => handleDragStart(e, chip, "bank")}
                 onDragEnd={handleDragEnd}
                 onClick={() => handleChipClick(chip)}
-                className={`min-h-[42px] px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 transform hover:-translate-y-0.5 active:translate-y-0 active:scale-95 cursor-grab active:cursor-grabbing shadow-sm flex items-center gap-1.5 ${
-                  isDarkMode
+                className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium transition-all duration-200 transform hover:-translate-y-0.5 active:translate-y-0 active:scale-95 cursor-grab active:cursor-grabbing shadow-xs flex items-center gap-1.5 ${isDarkMode
                     ? "bg-[#3D2640]/90 text-[#F3BDCB] border border-[#F3B2C0]/10 hover:border-[#E04D75]/60 hover:text-[#E04D75] hover:bg-[#3D2640]"
                     : "bg-white text-[#3D2640] border border-[#F3BDCB] hover:border-[#E04D75] hover:text-[#E04D75] shadow-xs"
-                }`}
+                  }`}
                 title="Drag to specific slot or click to insert"
               >
                 <GripVertical className="w-3 h-3 opacity-30 -ml-0.5" />
@@ -624,23 +619,22 @@ export default function ReadAndTapMode({
       </div>
 
       {/* ── MOTIVATIONAL TOAST & ACTION BUTTON ────────────────── */}
-      <div className="flex flex-col items-center gap-3">
+      <div className="flex flex-col items-center gap-2">
         {toastMessage && (
           <div
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 fade-slide-up shadow-lg border ${
-              toastType === "success"
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 fade-slide-up shadow-md border ${toastType === "success"
                 ? "bg-pink-950/80 border-pink-500/40 text-pink-300"
                 : toastType === "error"
-                ? "bg-rose-950/80 border-rose-500/40 text-rose-300"
-                : "bg-white border-[#F3BDCB] text-[#E04D75]"
-            }`}
+                  ? "bg-rose-950/80 border-rose-500/40 text-rose-300"
+                  : "bg-white border-[#F3BDCB] text-[#E04D75]"
+              }`}
           >
             {toastType === "success" ? (
-              <Sparkles className="w-4 h-4 text-pink-400 flex-shrink-0" />
+              <Sparkles className="w-3.5 h-3.5 text-pink-400 flex-shrink-0" />
             ) : toastType === "error" ? (
-              <AlertTriangle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-400 flex-shrink-0" />
             ) : (
-              <Lightbulb className="w-4 h-4 text-[#E04D75] flex-shrink-0" />
+              <Lightbulb className="w-3.5 h-3.5 text-[#E04D75] flex-shrink-0" />
             )}
             <span>{toastMessage}</span>
           </div>
@@ -650,11 +644,10 @@ export default function ReadAndTapMode({
           id="check-assembly-btn"
           onClick={handleCheck}
           disabled={isCheckSuccess}
-          className={`w-full max-w-md py-3.5 px-6 rounded-2xl font-bold text-sm tracking-wide transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer ${
-            isCheckSuccess
-              ? "bg-[#E04D75] text-white shadow-[0_0_25px_rgba(236,72,153,0.4)]"
-              : "bg-[#E04D75] text-white hover:bg-[#C83B61]/90 hover:shadow-[0_0_25px_rgba(224,77,117,0.3)]"
-          }`}
+          className={`w-full py-2.5 px-5 rounded-xl font-bold text-xs sm:text-sm tracking-wide transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer mt-1 ${isCheckSuccess
+              ? "bg-[#E04D75] text-white shadow-[0_0_20px_rgba(236,72,153,0.4)]"
+              : "bg-[#E04D75] text-white hover:bg-[#C83B61]/90 hover:shadow-[0_0_20px_rgba(224,77,117,0.3)]"
+            }`}
         >
           {isCheckSuccess ? (
             <>

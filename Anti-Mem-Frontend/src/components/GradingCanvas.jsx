@@ -543,28 +543,24 @@ function FeedbackBanner({ isDarkMode }) {
 
   return (
     <div
-      className={`mt-6 p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row items-center justify-between gap-4 transition-all ${isDarkMode
+      className={`mt-2.5 p-2 px-3 rounded-xl border flex flex-col sm:flex-row items-center justify-between gap-2.5 transition-all ${isDarkMode
           ? "bg-[#E04D75]/10 border-[#E04D75]/20 text-[#FCE7EC]"
           : "bg-[#FCE7EC] border-[#F3BDCB] text-[#2C1A2E]"
         }`}
     >
       <div className="text-center sm:text-left">
-        <h4 className="text-xs sm:text-sm font-bold mb-0.5 flex items-center justify-center sm:justify-start gap-1.5">
-          <span>Help shape Aura Recite</span>
-          <span className="text-sm">🫰</span>
+        <h4 className="text-xs font-bold flex items-center justify-center sm:justify-start gap-1.5">
+          <span>Help shape Aura Recite Takes 60 seconds </span>
+          <span className="text-xs">🫰</span>
         </h4>
-        <p className={`text-[11px] ${isDarkMode ? "text-[#F3B2C0]/70" : "text-[#2C1A2E]/60"}`}>
-          Takes 60 seconds • Share what broke or what you liked before our official launch.
-        </p>
       </div>
 
       <button
         type="button"
         onClick={openFeedback}
-        // data-tally-open="D4Lgrq"
         data-tally-layout="modal"
         data-tally-overlay="1"
-        className="whitespace-nowrap px-4 py-2 rounded-xl bg-[#E04D75] text-white text-xs font-bold hover:bg-[#8A245C] active:scale-95 transition-all shadow-sm shrink-0"
+        className="whitespace-nowrap px-3 py-1 rounded-lg bg-[#E04D75] text-white text-[11px] font-bold hover:bg-[#8A245C] active:scale-95 transition-all shadow-xs shrink-0"
       >
         Beta Feedback →
       </button>
@@ -600,31 +596,31 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
 
   return (
     <div
-      className={`w-full border rounded-3xl p-6 sm:p-7 shadow-xl backdrop-blur-xl flex flex-col gap-6 transition-all ${isDarkMode ? "bg-[#2C1A2E]/60 border-[#3D2640]/80 shadow-[#2C1A2E]/40" : "bg-white/90 border-[#F3BDCB]/80 shadow-[#F3BDCB]/50"
+      className={`w-full border rounded-2xl p-3.5 sm:p-4 shadow-md backdrop-blur-xl flex flex-col gap-3 transition-all ${isDarkMode ? "bg-[#2C1A2E]/60 border-[#3D2640]/80 shadow-[#2C1A2E]/40" : "bg-white/90 border-[#F3BDCB]/80 shadow-[#F3BDCB]/50"
         }`}
     >
       {/* ── HEADER: Grade + Score ── */}
       <div
-        className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b pb-5 ${isDarkMode ? "border-[#E04D75]/15" : "border-[#F3BDCB]"
+        className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b pb-2.5 ${isDarkMode ? "border-[#E04D75]/15" : "border-[#F3BDCB]"
           }`}
       >
         <div>
-          <div className="flex items-center gap-2 mb-1.5">
+          <div className="flex items-center gap-1.5 mb-1">
             <span className={`w-2 h-2 rounded-full animate-pulse ${gradeColour.bar}`} />
-            <h4 className={`text-[11px] font-bold tracking-widest ${isDarkMode ? "text-[#F3B2C0]/60" : "text-[#2C1A2E]/60"}`}>
-              Smart AI · Deep Conceptual Analysis
+            <h4 className={`text-[10px] font-bold tracking-widest ${isDarkMode ? "text-[#F3B2C0]/60" : "text-[#2C1A2E]/60"}`}>
+              Smart AI · Conceptual Analysis
             </h4>
           </div>
           <div className="flex items-center gap-2 text-xs flex-wrap">
-            <span className={isDarkMode ? "text-[#7A526A]" : "text-[#7A526A]"}>Grade:</span>
+            <span className="text-[#7A526A] text-[11px]">Grade:</span>
             <span
-              className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full capitalize border ring-1 ${gradeColour.bg} ${gradeColour.text} ${gradeColour.ring}`}
+              className={`text-[10px] font-bold px-2 py-0.5 rounded-full capitalize border ring-1 ${gradeColour.bg} ${gradeColour.text} ${gradeColour.ring}`}
             >
               {grade_label}
             </span>
             {eval_latency_ms > 0 && (
               <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded-md ${isDarkMode ? "text-[#7A526A] bg-[#3D2640]/60" : "text-[#7A526A] bg-[#F9E0E7]"
+                className={`text-[9px] font-mono px-1.5 py-0.5 rounded-md ${isDarkMode ? "text-[#7A526A] bg-[#3D2640]/60" : "text-[#7A526A] bg-[#F9E0E7]"
                   }`}
               >
                 {(eval_latency_ms / 1000).toFixed(1)}s
@@ -635,10 +631,10 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
 
         {/* Radial score meter */}
         <div
-          className={`flex items-center gap-3 rounded-2xl pl-3 pr-4 py-2 border ${isDarkMode ? "bg-[#1A0D14]/60 border-[#3D2640]/80" : "bg-[#FCE7EC] border-[#F3BDCB]/60"
+          className={`flex items-center gap-2.5 rounded-xl pl-2.5 pr-3 py-1 border ${isDarkMode ? "bg-[#1A0D14]/60 border-[#3D2640]/80" : "bg-[#FCE7EC] border-[#F3BDCB]/60"
             }`}
         >
-          <div className="relative flex items-center justify-center w-12 h-12">
+          <div className="relative flex items-center justify-center w-10 h-10">
             <svg className="w-full h-full transform -rotate-90" viewBox="0 0 60 60">
               <circle
                 cx="30"
@@ -658,13 +654,13 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
                 strokeLinecap="round"
               />
             </svg>
-            <span className={`absolute text-[11px] font-mono font-bold ${isDarkMode ? "text-[#F9E0E7]" : "text-[#3D2640]"}`}>
+            <span className={`absolute text-[10px] font-mono font-bold ${isDarkMode ? "text-[#F9E0E7]" : "text-[#3D2640]"}`}>
               {Math.round(overall_score)}%
             </span>
           </div>
           <div className="flex flex-col">
-            <span className="text-[9px] font-bold text-[#7A526A] block uppercase tracking-widest">Conceptual</span>
-            <span className={`text-xs font-bold ${gradeColour.text}`}>{grade_label}</span>
+            <span className="text-[8px] font-bold text-[#7A526A] block uppercase tracking-widest">Conceptual</span>
+            <span className={`text-[11px] font-bold ${gradeColour.text}`}>{grade_label}</span>
           </div>
         </div>
       </div>
@@ -672,14 +668,14 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
       {/* ── CONCEPT BREAKDOWN ── */}
       {concepts_evaluated.length > 0 && (
         <div>
-          <p className={`text-[10px] font-bold uppercase tracking-widest mb-3 ${isDarkMode ? "text-[#7A526A]" : "text-[#7A526A]"}`}>
+          <p className="text-[9px] font-bold uppercase tracking-widest mb-1.5 text-[#7A526A]">
             Concept Breakdown · {concepts_evaluated.filter((c) => c.present).length}/{concepts_evaluated.length} Covered
           </p>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1.5">
             {concepts_evaluated.map((concept, idx) => (
               <div
                 key={idx}
-                className={`rounded-xl p-3 border transition-all flex items-start justify-between gap-3 ${concept.present
+                className={`rounded-xl p-2 px-2.5 border transition-all flex items-start justify-between gap-2.5 ${concept.present
                     ? isDarkMode
                       ? "bg-[#1B5E20]/20 border-[#2E7D32]/40 text-[#A5D6A7]"
                       : "bg-[#E8F5E9] border-[#A5D6A7] text-[#1B5E20]"
@@ -688,8 +684,8 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
                       : "bg-[#FFE4E8] border-[#FDA4AF] text-[#9F1239]"
                   }`}
               >
-                <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                  <span className={`text-sm shrink-0 mt-0.5 font-bold ${concept.present ? "text-[#1B5E20] dark:text-[#A5D6A7]" : "text-[#9F1239] dark:text-[#FDA4AF]"}`}>
+                <div className="flex items-start gap-2 min-w-0 flex-1">
+                  <span className={`text-xs shrink-0 mt-0.5 font-bold ${concept.present ? "text-[#1B5E20] dark:text-[#A5D6A7]" : "text-[#9F1239] dark:text-[#FDA4AF]"}`}>
                     {concept.present ? "✓" : "✗"}
                   </span>
                   <p className={`text-xs leading-relaxed ${isDarkMode ? "text-[#D9BDCB]" : "text-[#2C1A2E]"}`}>
@@ -699,7 +695,7 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
 
                 {concept.confidence !== undefined && (
                   <span
-                    className={`text-[10px] font-mono shrink-0 px-1.5 py-0.5 rounded-md ${isDarkMode ? "bg-[#3D2640] text-[#7A526A]" : "bg-white/80 text-[#7A526A] border border-black/5"
+                    className={`text-[9px] font-mono shrink-0 px-1.5 py-0.5 rounded-md ${isDarkMode ? "bg-[#3D2640] text-[#7A526A]" : "bg-white/80 text-[#7A526A] border border-black/5"
                       }`}
                   >
                     {Math.round(concept.confidence * 100)}%
@@ -714,14 +710,14 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
       {/* ── MISSING CONCEPTS ── */}
       {missing_concepts.length > 0 && (
         <div>
-          <p className={`text-[10px] font-bold uppercase tracking-widest mb-2 ${isDarkMode ? "text-[#7A526A]" : "text-[#7A526A]"}`}>
+          <p className="text-[9px] font-bold uppercase tracking-widest mb-1.5 text-[#7A526A]">
             Missing Concepts
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {missing_concepts.map((c, idx) => (
               <span
                 key={idx}
-                className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border ${isDarkMode
+                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${isDarkMode
                     ? "bg-[#92400E]/25 border-[#B45309]/50 text-[#FDE68A]"
                     : "bg-[#FEF3C7] border-[#FDE68A] text-[#92400E]"
                   }`}
@@ -736,14 +732,14 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
       {/* ── UNEXPECTED INSIGHTS ── */}
       {unexpected_insights.length > 0 && (
         <div>
-          <p className={`text-[10px] font-bold uppercase tracking-widest mb-2 ${isDarkMode ? "text-[#7A526A]" : "text-[#7A526A]"}`}>
+          <p className="text-[9px] font-bold uppercase tracking-widest mb-1.5 text-[#7A526A]">
             ✨ Bonus Insights
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {unexpected_insights.map((insight, idx) => (
               <span
                 key={idx}
-                className={`text-[11px] px-2.5 py-1 rounded-full border ${isDarkMode
+                className={`text-[10px] px-2 py-0.5 rounded-full border ${isDarkMode
                     ? "bg-fuchsia-950/20 border-fuchsia-800/40 text-fuchsia-300"
                     : "bg-fuchsia-50 border-fuchsia-200 text-fuchsia-700"
                   }`}
@@ -756,14 +752,14 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
       )}
 
       {/* ── TRANSCRIPT READOUT ── */}
-      <div className={`pt-4 border-t ${isDarkMode ? "border-[#E04D75]/12" : "border-[#F3BDCB]"}`}>
-        <div className="mb-2">
-          <span className="text-[10px] font-bold tracking-widest text-[#E04D75]/60 uppercase">
+      <div className={`pt-2 border-t ${isDarkMode ? "border-[#E04D75]/12" : "border-[#F3BDCB]"}`}>
+        <div className="mb-1">
+          <span className="text-[9px] font-bold tracking-widest text-[#E04D75]/70 uppercase">
             Transcript Log
           </span>
         </div>
         <p
-          className={`text-xs font-mono border rounded-2xl p-3.5 leading-relaxed italic ${isDarkMode ? "bg-[#2C1A2E]/50 border-[#E04D75]/15 text-[#F3B2C0]/70" : "bg-[#FCE7EC]/80 border-[#F3BDCB] text-[#2C1A2E]/60"
+          className={`text-xs font-mono border rounded-xl p-2 px-2.5 leading-relaxed italic ${isDarkMode ? "bg-[#2C1A2E]/50 border-[#E04D75]/15 text-[#F3B2C0]/70" : "bg-[#FCE7EC]/80 border-[#F3BDCB] text-[#2C1A2E]/60"
             }`}
         >
           {`"${transcribed_text || "No active speech input"}"`}
@@ -919,23 +915,23 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
 
   return (
     <div
-      className={`w-full border rounded-3xl p-6 sm:p-7 shadow-xl backdrop-blur-xl flex flex-col h-full justify-between transition-all ${isDarkMode ? "bg-[#2C1A2E]/60 border-[#3D2640]/80 shadow-[#2C1A2E]/40" : "bg-white/90 border-[#F3BDCB]/80 shadow-[#F3BDCB]/50"
+      className={`w-full border rounded-2xl p-3.5 sm:p-4 shadow-md backdrop-blur-xl flex flex-col h-full justify-between transition-all ${isDarkMode ? "bg-[#2C1A2E]/60 border-[#3D2640]/80 shadow-[#2C1A2E]/40" : "bg-white/90 border-[#F3BDCB]/80 shadow-[#F3BDCB]/50"
         }`}
     >
       {/* ── DISMISSIBLE HELPER BANNER AT TOP OF EVALUATION REPORT ── */}
       {!isBannerDismissed && (
         <div
           id="evaluation-helper-banner"
-          className={`mb-5 px-4 py-3 rounded-2xl border flex items-center justify-between gap-3 text-xs leading-relaxed transition-all fade-slide-up shadow-xs ${
+          className={`mb-2 px-3 py-1.5 rounded-xl border flex items-center justify-between gap-2.5 text-xs leading-relaxed transition-all fade-slide-up shadow-xs ${
             isDarkMode
               ? "bg-[#9F1239]/15 border-[#FDA4AF]/30 text-[#FDA4AF]"
               : "bg-[#FFF1F2] border-[#FDA4AF] text-[#9F1239]"
           }`}
         >
-          <div className="flex items-center gap-2">
-            <span className="text-base select-none leading-none">💡</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-sm select-none leading-none">💡</span>
             <span>
-              <strong>AI misheard you?</strong> Tap any red word to override and mark it correct.
+              <strong>AI misheard you?</strong> Tap any red word to mark it correct.
             </span>
           </div>
           <button
@@ -950,96 +946,81 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
         </div>
       )}
 
-      {/* 1. Header */}
+      {/* 1. Header with Compact Metrics */}
       <div
-        className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b pb-5 mb-5 ${isDarkMode ? "border-[#3D2640]/70" : "border-[#F9E0E7]"
+        className={`flex items-center justify-between gap-3 border-b pb-2 mb-2 ${isDarkMode ? "border-[#3D2640]/70" : "border-[#F9E0E7]"
           }`}
       >
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="w-2 h-2 rounded-full bg-[#E04D75] animate-pulse" />
-            <h4 className={`text-[11px] font-bold tracking-widest ${isDarkMode ? "text-[#F3B2C0]/60" : "text-[#2C1A2E]/60"}`}>
-              Speech Assessment Engine
-            </h4>
-          </div>
-          <div className="flex items-center gap-2 text-xs">
-            <span className={isDarkMode ? "text-[#7A526A]" : "text-[#7A526A]"}>Metric Mode:</span>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#7A526A]">
+            Speech Assessment
+          </span>
+          {mode_used && (
             <span
-              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full capitalize border ${isDarkMode ? "text-[#D9BDCB] bg-[#1A0D14]/80 border-[#3D2640]" : "text-[#5A3E5C] bg-[#F9E0E7] border-[#F3BDCB]"
+              className={`text-[9px] font-semibold px-2 py-0.5 rounded-full capitalize border ${isDarkMode ? "text-[#D9BDCB] bg-[#1A0D14]/80 border-[#3D2640]" : "text-[#5A3E5C] bg-[#F9E0E7] border-[#F3BDCB]"
                 }`}
             >
-              {mode_used || "Standard"}
+              {mode_used}
             </span>
-          </div>
+          )}
         </div>
 
-        {/* Metrics */}
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-          <div
-            className={`rounded-2xl px-4 py-2 border flex flex-col items-center justify-center min-w-[100px] ${isDarkMode ? "bg-[#1A0D14]/60 border-[#3D2640]/80" : "bg-[#FCE7EC] border-[#F3BDCB]/60"
-              }`}
-          >
-            <span className="text-[9px] font-bold text-[#7A526A] block uppercase tracking-widest mb-0.5">Processed</span>
-            <span className={`text-lg font-mono font-bold tracking-tight ${isDarkMode ? "text-[#F9E0E7]" : "text-[#3D2640]"}`}>
-              {totalWords} <span className="text-xs font-normal text-[#7A526A]">words</span>
+        {/* Compact Radial Score Meter */}
+        <div
+          className={`flex items-center gap-2 rounded-xl pl-2 pr-2.5 py-1 border ${isDarkMode ? "bg-[#1A0D14]/60 border-[#3D2640]/80" : "bg-[#FCE7EC] border-[#F3BDCB]/60"
+            }`}
+        >
+          <div className="relative flex items-center justify-center w-9 h-9">
+            <svg className="w-full h-full transform -rotate-90" viewBox="0 0 60 60">
+              <circle
+                cx="30"
+                cy="30"
+                r={radius}
+                className={`fill-none ${isDarkMode ? "stroke-[#3D2640]" : "stroke-[#F3BDCB]"}`}
+                strokeWidth="4"
+              />
+              <circle
+                cx="30"
+                cy="30"
+                r={radius}
+                className="stroke-pink-400 fill-none transition-all duration-1000 ease-out"
+                strokeWidth="4"
+                strokeDasharray={circumference}
+                strokeDashoffset={strokeDashoffset}
+                strokeLinecap="round"
+              />
+            </svg>
+            <span className={`absolute text-[10px] font-mono font-bold ${isDarkMode ? "text-[#F9E0E7]" : "text-[#3D2640]"}`}>
+              {accuracyScore}%
             </span>
           </div>
-
-          <div
-            className={`flex items-center gap-3 rounded-2xl pl-3 pr-4 py-2 border ${isDarkMode ? "bg-[#1A0D14]/60 border-[#3D2640]/80" : "bg-[#FCE7EC] border-[#F3BDCB]/60"
-              }`}
-          >
-            <div className="relative flex items-center justify-center w-12 h-12">
-              <svg className="w-full h-full transform -rotate-90" viewBox="0 0 60 60">
-                <circle
-                  cx="30"
-                  cy="30"
-                  r={radius}
-                  className={`fill-none ${isDarkMode ? "stroke-[#3D2640]" : "stroke-[#F3BDCB]"}`}
-                  strokeWidth="4"
-                />
-                <circle
-                  cx="30"
-                  cy="30"
-                  r={radius}
-                  className="stroke-pink-400 fill-none transition-all duration-1000 ease-out"
-                  strokeWidth="4"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={strokeDashoffset}
-                  strokeLinecap="round"
-                />
-              </svg>
-              <span className={`absolute text-[11px] font-mono font-bold ${isDarkMode ? "text-[#F9E0E7]" : "text-[#3D2640]"}`}>
-                {accuracyScore}%
-              </span>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-[9px] font-bold text-[#E04D75]/60 block uppercase tracking-widest">Accuracy</span>
-              <span
-                className={`text-xs font-bold ${accuracyScore >= 85 ? "text-[#1B5E20] dark:text-[#A5D6A7]" : accuracyScore >= 60 ? "text-fuchsia-500" : "text-[#9F1239] dark:text-[#FDA4AF]"
-                  }`}
-              >
-                {accuracyScore >= 85 ? "Excellent Match" : accuracyScore >= 60 ? "Good Progress" : "Needs Review"}
-              </span>
-            </div>
+          
+          <div className="flex flex-col">
+            <span className="text-[8px] font-bold text-[#E04D75]/70 block uppercase tracking-widest">Accuracy</span>
+            <span
+              className={`text-[11px] font-bold ${accuracyScore >= 85 ? "text-[#1B5E20] dark:text-[#A5D6A7]" : accuracyScore >= 60 ? "text-fuchsia-500" : "text-[#9F1239] dark:text-[#FDA4AF]"
+                }`}
+            >
+              {accuracyScore >= 85 ? "Excellent" : accuracyScore >= 60 ? "Good" : "Review"}
+            </span>
           </div>
         </div>
       </div>
 
       {/* Semantic Legend Bar */}
-      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#F9E0E7] dark:border-[#3D2640]/50 text-xs">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-[#7A526A]">
+      <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#F9E0E7] dark:border-[#3D2640]/50 text-xs">
+        <span className="text-[9px] font-bold uppercase tracking-wider text-[#7A526A]">
           Word Alignment Diff
         </span>
-        <div className="flex items-center gap-3 text-[10px] sm:text-[11px] font-semibold flex-wrap">
+        <div className="flex items-center gap-2.5 text-[9px] sm:text-[10px] font-semibold flex-wrap">
           <span className="inline-flex items-center gap-1 text-[#1B5E20] dark:text-[#A5D6A7]">
-            <span className="w-2 h-2 rounded-full bg-[#1B5E20] dark:bg-[#A5D6A7]" /> Correct
+            <span className="w-1.5 h-1.5 rounded-full bg-[#1B5E20] dark:bg-[#A5D6A7]" /> Correct
           </span>
           <span className="inline-flex items-center gap-1 text-[#9F1239] dark:text-[#FDA4AF]">
-            <span className="w-2 h-2 rounded-full bg-[#9F1239] dark:bg-[#FDA4AF]" /> Misheard
+            <span className="w-1.5 h-1.5 rounded-full bg-[#9F1239] dark:bg-[#FDA4AF]" /> Misheard
           </span>
           <span className="inline-flex items-center gap-1 text-[#92400E] dark:text-[#FDE68A]">
-            <span className="w-2 h-2 rounded-full bg-[#92400E] dark:bg-[#FDE68A]" /> Omitted
+            <span className="w-1.5 h-1.5 rounded-full bg-[#92400E] dark:bg-[#FDE68A]" /> Omitted
           </span>
         </div>
       </div>
@@ -1047,7 +1028,7 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
       {/* 2. Token Diff Canvas with Interactive Semantic Chips & Overrides */}
       <div
         ref={containerRef}
-        className="flex flex-wrap gap-2 text-lg sm:text-xl leading-relaxed tracking-wide select-none min-h-[140px] items-start align-top p-1"
+        className="flex flex-wrap gap-1.5 text-sm sm:text-base leading-snug tracking-normal select-none min-h-[38px] items-start align-top p-0.5"
       >
         {activeAnalysis.map((item, idx) => {
           const isSubstituted = item.status.includes("substituted");
@@ -1059,7 +1040,7 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
           const isMissed = isSubstituted || isOmitted;
 
           let badgeStyles =
-            "min-h-[42px] px-3.5 py-2 rounded-xl font-medium transition-all duration-200 relative inline-flex items-center justify-center text-sm sm:text-base cursor-pointer select-none ";
+            "min-h-[30px] px-2.5 py-1 rounded-lg font-medium transition-all duration-150 relative inline-flex items-center justify-center text-xs sm:text-sm cursor-pointer select-none ";
 
           // Semantic Color Harmony:
           // Correct Words: bg-[#E8F5E9] text-[#1B5E20] border border-[#A5D6A7]
@@ -1174,14 +1155,14 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
       </div>
 
       {/* 3. Transcript Log */}
-      <div className={`pt-4 border-t ${isDarkMode ? "border-[#3D2640]/70" : "border-[#F9E0E7]"}`}>
-        <div className="mb-2">
-          <span className="text-[10px] font-bold tracking-widest uppercase text-[#7A526A]">
+      <div className={`pt-2 border-t ${isDarkMode ? "border-[#3D2640]/70" : "border-[#F9E0E7]"}`}>
+        <div className="mb-1">
+          <span className="text-[9px] font-bold tracking-widest uppercase text-[#7A526A]">
             Transcript Log
           </span>
         </div>
         <p
-          className={`text-xs font-mono border rounded-2xl p-3.5 leading-relaxed italic ${isDarkMode ? "bg-[#1A0D14]/60 border-[#3D2640]/80 text-[#7A526A]" : "bg-[#FCE7EC]/80 border-[#F3BDCB]/60 text-[#7A526A]"
+          className={`text-xs font-mono border rounded-xl p-2 px-2.5 leading-relaxed italic ${isDarkMode ? "bg-[#1A0D14]/60 border-[#3D2640]/80 text-[#7A526A]" : "bg-[#FCE7EC]/80 border-[#F3BDCB]/60 text-[#7A526A]"
             }`}
         >
           {`"${currentTranscript || "No active speech input"}"`}
@@ -1208,27 +1189,27 @@ export default function GradingCanvas({
   if (isLoading) {
     return (
       <div
-        className={`w-full border rounded-3xl p-8 flex flex-col items-center justify-center min-h-[360px] backdrop-blur-xl transition-all ${isDarkMode ? "bg-[#2C1A2E]/50 border-[#3D2640]/80" : "bg-white/80 border-[#F3BDCB]/80 shadow-sm"
+        className={`w-full border rounded-2xl p-5 flex flex-col items-center justify-center min-h-[220px] backdrop-blur-xl transition-all ${isDarkMode ? "bg-[#2C1A2E]/50 border-[#3D2640]/80" : "bg-white/80 border-[#F3BDCB]/80 shadow-sm"
           }`}
       >
-        <div className="relative flex items-center justify-center mb-5">
+        <div className="relative flex items-center justify-center mb-3">
           <div
-            className={`w-12 h-12 rounded-full border-2 animate-spin ${isDarkMode ? "border-[#3D2640] border-t-pink-400" : "border-[#F3BDCB] border-t-pink-600"
+            className={`w-10 h-10 rounded-full border-2 animate-spin ${isDarkMode ? "border-[#3D2640] border-t-pink-400" : "border-[#F3BDCB] border-t-pink-600"
               }`}
           />
-          <div className="absolute w-6 h-6 bg-pink-500/20 rounded-full blur-md animate-pulse" />
+          <div className="absolute w-5 h-5 bg-pink-500/20 rounded-full blur-md animate-pulse" />
         </div>
         <p className={`text-xs font-semibold tracking-wider uppercase ${isDarkMode ? "text-[#7A526A]" : "text-[#7A526A]"}`}>
           Analyzing Speech Alignment &amp; Phonetics...
         </p>
 
         {realTimeText && (
-          <div className="w-full mt-6 pt-5 border-t border-dashed border-[#3D2640]/60 max-w-lg">
-            <span className="text-[10px] font-bold tracking-widest text-[#7A526A] uppercase block mb-2 text-center">
+          <div className="w-full mt-4 pt-3 border-t border-dashed border-[#3D2640]/60 max-w-lg">
+            <span className="text-[9px] font-bold tracking-widest text-[#7A526A] uppercase block mb-1.5 text-center">
               Streaming Audio Transcripts
             </span>
             <p
-              className={`text-xs font-mono border rounded-2xl p-3.5 leading-relaxed italic text-center ${isDarkMode ? "bg-[#1A0D14]/80 border-[#3D2640]/80 text-pink-400" : "bg-[#FCE7EC] border-[#F3BDCB]/60 text-pink-700"
+              className={`text-xs font-mono border rounded-xl p-2 px-2.5 leading-relaxed italic text-center ${isDarkMode ? "bg-[#1A0D14]/80 border-[#3D2640]/80 text-pink-400" : "bg-[#FCE7EC] border-[#F3BDCB]/60 text-pink-700"
                 }`}
             >
               {`"${realTimeText}"`}
@@ -1243,17 +1224,17 @@ export default function GradingCanvas({
   if (error) {
     return (
       <div
-        className={`w-full border rounded-3xl p-8 flex flex-col items-center justify-center min-h-[360px] text-center backdrop-blur-xl ${isDarkMode ? "bg-rose-950/20 border-rose-900/40 text-rose-200" : "bg-rose-50/60 border-rose-200 text-rose-900"
+        className={`w-full border rounded-2xl p-5 flex flex-col items-center justify-center min-h-[220px] text-center backdrop-blur-xl ${isDarkMode ? "bg-rose-950/20 border-rose-900/40 text-rose-200" : "bg-rose-50/60 border-rose-200 text-rose-900"
           }`}
       >
-        <div className="w-10 h-10 rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center mb-3">
+        <div className="w-9 h-9 rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center mb-2.5">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
             viewBox="0 0 24 24"
             strokeWidth={1.8}
             stroke="currentColor"
-            className="w-5 h-5 text-rose-500"
+            className="w-4 h-4 text-rose-500"
           >
             <path
               strokeLinecap="round"
@@ -1272,26 +1253,26 @@ export default function GradingCanvas({
   if (!evaluationResult) {
     return (
       <div
-        className={`w-full border border-dashed rounded-3xl p-8 flex flex-col items-center justify-center min-h-[360px] text-center ${isDarkMode ? "bg-[#1A0D14]/20 border-[#3D2640]/80" : "bg-[#FCE7EC]/50 border-[#F3BDCB]"
+        className={`w-full border border-dashed rounded-2xl p-5 flex flex-col items-center justify-center min-h-[200px] text-center ${isDarkMode ? "bg-[#1A0D14]/20 border-[#3D2640]/80" : "bg-[#FCE7EC]/50 border-[#F3BDCB]"
           }`}
       >
         {!realTimeText && (
           <div
-            className={`w-10 h-10 rounded-full border flex items-center justify-center font-bold text-sm mb-3 ${isDarkMode ? "bg-[#2C1A2E]/80 border-[#3D2640] text-[#7A526A]" : "bg-[#F9E0E7] border-[#F3BDCB] text-[#7A526A]"
+            className={`w-9 h-9 rounded-full border flex items-center justify-center font-bold text-xs mb-2.5 ${isDarkMode ? "bg-[#2C1A2E]/80 border-[#3D2640] text-[#7A526A]" : "bg-[#F9E0E7] border-[#F3BDCB] text-[#7A526A]"
               }`}
           >
             i
           </div>
         )}
-        <p className={`text-xs font-medium max-w-xs ${isDarkMode ? "text-[#7A526A]" : "text-[#7A526A]"} ${realTimeText ? "mb-4" : ""}`}>
+        <p className={`text-xs font-medium max-w-xs ${isDarkMode ? "text-[#7A526A]" : "text-[#7A526A]"} ${realTimeText ? "mb-2.5" : ""}`}>
           {realTimeText ? "Listening to audio input stream..." : "Your graded evaluation overview will display here automatically."}
         </p>
 
         {realTimeText && (
           <div className="w-full mt-2 max-w-lg">
-            <span className="text-[10px] font-bold tracking-widest text-[#7A526A] uppercase block mb-2">Live Speech Stream</span>
+            <span className="text-[9px] font-bold tracking-widest text-[#7A526A] uppercase block mb-1">Live Speech Stream</span>
             <p
-              className={`text-xs font-mono border rounded-2xl p-3.5 leading-relaxed italic ${isDarkMode ? "bg-[#1A0D14]/80 border-[#3D2640]/80 text-pink-400" : "bg-[#FCE7EC] border-[#F3BDCB] text-pink-700"
+              className={`text-xs font-mono border rounded-xl p-2 px-2.5 leading-relaxed italic ${isDarkMode ? "bg-[#1A0D14]/80 border-[#3D2640]/80 text-pink-400" : "bg-[#FCE7EC] border-[#F3BDCB]/60 text-pink-700"
                 }`}
             >
               {`"${realTimeText}"`}

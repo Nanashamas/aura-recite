@@ -295,3 +295,13 @@ body {
   100% { filter: drop-shadow(0 0 0px transparent); }
   50%  { filter: drop-shadow(0 0 8px rgba(224, 77, 117, 0.55)); }
 }
+
+/* ── Mobile / Touch Tooltip Suppression ──────────────────────────────── */
+@media (hover: none), (pointer: coarse) {
+  [role="tooltip"] {
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+}
