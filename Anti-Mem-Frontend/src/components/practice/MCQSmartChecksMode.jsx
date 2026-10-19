@@ -418,7 +418,7 @@ function NextLineMCQ({ question, onAnswer, isDarkMode }) {
           <span className="text-[10px] font-semibold text-[#7A526A] uppercase tracking-wider">Current Line:</span>
           <AudioPlayButton text={question.anchor} isDarkMode={isDarkMode} />
         </div>
-        <p className="text-xs sm:text-sm font-serif italic leading-relaxed text-[#2C1A2E]">
+        <p dir="auto" className="text-xs sm:text-sm font-serif italic leading-relaxed text-[#2C1A2E]">
           {`"${question.anchor}"`}
         </p>
       </div>
@@ -487,7 +487,7 @@ function MissingWordMCQ({ question, onAnswer, isDarkMode }) {
     <div className="flex flex-col gap-2.5">
       {/* Sentence with blank */}
       <div className={`py-2 px-3 rounded-xl border ${isDarkMode ? "bg-[#2C1A2E]/60 border-white/[0.08]" : "bg-white/80 border-[#E04D75]/30"}`}>
-        <p className="text-xs sm:text-sm font-serif leading-relaxed text-[#2C1A2E]">
+        <p dir="auto" className="text-xs sm:text-sm font-serif leading-relaxed text-[#2C1A2E]">
           {renderSentence(question.displaySentence)}
         </p>
       </div>
@@ -568,7 +568,7 @@ function TrueFalseMCQ({ question, onAnswer, isDarkMode }) {
           <span className="text-[10px] font-semibold text-[#7A526A] uppercase tracking-wider">Evaluate this line:</span>
           <AudioPlayButton text={question.displaySentence} isDarkMode={isDarkMode} />
         </div>
-        <p className={`text-xs sm:text-sm font-serif italic leading-relaxed ${
+        <p dir="auto" className={`text-xs sm:text-sm font-serif italic leading-relaxed ${
           phase === "done" && tfAnswer === true && !question.isCorrect
             ? "text-rose-300"
             : "text-[#2C1A2E]"
@@ -722,7 +722,7 @@ export default function MCQSmartChecksMode({ passage, isDarkMode = false, onComp
     if (!passage?.units?.length) return [];
     const sentences = passage.units.map((u) => u.target).filter(Boolean);
     const allWords = Array.from(
-      new Set(sentences.join(" ").toLowerCase().match(/\b[a-z']+\b/g) || [])
+      new Set(sentences.join(" ").toLowerCase().match(/[\p{L}\p{M}']+/gu) || [])
     );
     return buildQuestions(sentences, allWords);
   }, [passage]);

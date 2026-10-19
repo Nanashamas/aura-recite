@@ -454,6 +454,7 @@ export default function ReadAndTapMode({
 
         {/* Slot Box Container with Attached Static Punctuation & Drop Zones */}
         <div
+          dir="auto"
           className="min-h-[50px] p-2 rounded-xl border border-dashed flex flex-wrap items-center gap-x-2 gap-y-2 transition-all duration-300 bg-[#F9E0E7] border-[#F3BDCB]"
           onDragOver={(e) => {
             e.preventDefault();
@@ -591,7 +592,7 @@ export default function ReadAndTapMode({
         </div>
 
         {/* Bank Chips Grid (Pure Words Only, Draggable & Clickable) */}
-        <div className="flex flex-wrap gap-1.5 min-h-[38px] items-center">
+        <div dir="auto" className="flex flex-wrap gap-1.5 min-h-[38px] items-center">
           {bankChips.length === 0 ? (
             <div className="w-full text-center py-1 text-xs text-[#7A526A] italic">
               All words placed! Review above and tap &ldquo;Check Sentence&rdquo; to verify.

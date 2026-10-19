@@ -1,5 +1,15 @@
 // Dynamic User Text Parsing & Sentence Splitting Engine for Recitation Practice
 // All practice questions, word chips, and blank slots are generated strictly from the user's inputted text.
+import { containsArabic, normalizeWordForMatch } from "@/lib/arabicText";
+
+// Unicode-aware "is part of a word" test (letters, digits, combining marks such as Arabic harakat)
+const WORD_CHAR_RE = /[\p{L}\p{N}\p{M}]/u;
+
+const ARABIC_DISTRACTOR_POOL = [
+  "\u0627\u0644\u062D\u0642", "\u0627\u0644\u0635\u0628\u0631", "\u0627\u0644\u0646\u0648\u0631", "\u0627\u0644\u0639\u0644\u0645", "\u0627\u0644\u062D\u0643\u0645\u0629", "\u0627\u0644\u062E\u064A\u0631",
+  "\u0627\u0644\u0623\u0645\u0644", "\u0627\u0644\u062D\u064A\u0627\u0629", "\u0627\u0644\u0642\u0644\u0628", "\u0627\u0644\u0633\u0644\u0627\u0645", "\u0627\u0644\u0625\u064A\u0645\u0627\u0646", "\u0627\u0644\u0637\u0631\u064A\u0642",
+  "\u0627\u0644\u0639\u062F\u0644", "\u0627\u0644\u0631\u062D\u0645\u0629", "\u0627\u0644\u0634\u0643\u0631", "\u0627\u0644\u0646\u0627\u0633", "\u0627\u0644\u062F\u0646\u064A\u0627", "\u0627\u0644\u0642\u0648\u0629",
+];
 
 const COMMON_DISTRACTOR_POOL = [
   "forever", "indeed", "together", "always", "steadfast", "courage", "wisdom", 
@@ -14,10 +24,8 @@ const COMMON_DISTRACTOR_POOL = [
  * Strips surrounding punctuation, quotes, and normalizes
  */
 export function cleanWord(w) {
-  return (w || "")
-    .toLowerCase()
-    .replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, "")
-    .replace(/[^a-z0-9']/g, "");
+  // Language-aware: Arabic strips harakat/tatweel/hamza variants; Latin keeps apostrophes.
+  return normalizeWordForMatch(w);
 }
 
 /**
@@ -34,7 +42,7 @@ export function parseSentenceTokens(sentenceText) {
     const chunk = rawChunks[i];
 
     // Find the first and last alphanumeric character index in chunk
-    const firstAlphaIdx = chunk.search(/[a-zA-Z0-9]/);
+    const firstAlphaIdx = chunk.search(WORD_CHAR_RE);
     if (firstAlphaIdx === -1) {
       // Standalone punctuation chunk (e.g. "—", "...")
       if (tokens.length > 0) {
@@ -44,7 +52,7 @@ export function parseSentenceTokens(sentenceText) {
     }
 
     let lastAlphaIdx = chunk.length - 1;
-    while (lastAlphaIdx >= 0 && !/[a-zA-Z0-9]/.test(chunk[lastAlphaIdx])) {
+    while (lastAlphaIdx >= 0 && !WORD_CHAR_RE.test(chunk[lastAlphaIdx])) {
       lastAlphaIdx--;
     }
 
@@ -64,7 +72,7 @@ export function parseSentenceTokens(sentenceText) {
       leadingPunct: leading,
       trailingPunct: trailing,
       cleanWord: cleanWord(word),
-      letterCount: word.replace(/[^a-zA-Z0-9]/g, "").length || word.length,
+      letterCount: word.replace(/[^\p{L}\p{N}]/gu, "").length || word.length,
     });
   }
 
@@ -77,10 +85,10 @@ export function parseSentenceTokens(sentenceText) {
 export function splitIntoSentences(text) {
   if (!text || !text.trim()) return [];
 
-  // Match sentences ending in punctuation (. ! ? ; \n)
+  // Match sentences ending in punctuation (. ! ? ; \n) incl. Arabic question mark / semicolon (؟ ؛)
   const rawSegments = text
     .replace(/\r\n/g, "\n")
-    .split(/(?<=[.?!;])\s+|\n+/)
+    .split(/(?<=[.?!;\u061F\u061B\u06D4])\s+|\n+/)
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
 
@@ -96,7 +104,7 @@ export function splitIntoSentences(text) {
 
     // Ensure a sentence has at least 3 words or ends with clear punctuation before making it a standalone unit
     const wordCount = buffer.split(/\s+/).filter(Boolean).length;
-    if (wordCount >= 3 || /[.?!]$/.test(buffer)) {
+    if (wordCount >= 3 || /[.?!\u061F\u06D4]$/.test(buffer)) {
       sentences.push(buffer);
       buffer = "";
     }
@@ -117,18 +125,20 @@ export function splitIntoSentences(text) {
  * Generate 2-3 smart distractor words for a target sentence
  */
 export function getDistractorsForTarget(targetText, allTextWords = [], count = 3) {
+  const arabic = containsArabic(targetText);
   const targetTokens = new Set(
-    (targetText.toLowerCase().match(/\b[a-z']+\b/g) || [])
+    (targetText.match(/[\p{L}\p{M}']+/gu) || []).map((w) => cleanWord(w))
   );
 
   // Pick candidates from other sentences in the user's text (plausible context words)
   const contextCandidates = allTextWords.filter(
-    (w) => w.length > 3 && !targetTokens.has(w.toLowerCase())
+    (w) => w.length > 3 && !targetTokens.has(cleanWord(w))
   );
 
-  // Combine with general vocabulary pool
-  const pool = Array.from(new Set([...contextCandidates, ...COMMON_DISTRACTOR_POOL]))
-    .filter((w) => !targetTokens.has(w.toLowerCase()));
+  // Combine with a general vocabulary pool in the SAME language as the target
+  const basePool = arabic ? ARABIC_DISTRACTOR_POOL : COMMON_DISTRACTOR_POOL;
+  const pool = Array.from(new Set([...contextCandidates, ...basePool]))
+    .filter((w) => !targetTokens.has(cleanWord(w)));
 
   // Shuffle and pick
   return pool.sort(() => 0.5 - Math.random()).slice(0, count);
@@ -147,7 +157,7 @@ export function parseCustomTextToPracticeUnits(text, title = "My Reference Mater
   if (sentences.length === 0) return null;
 
   // Extract all pure words from the user's text for intelligent distractor generation
-  const allWords = Array.from(new Set(rawText.toLowerCase().match(/\b[a-z']+\b/g) || []));
+  const allWords = Array.from(new Set(rawText.toLowerCase().match(/[\p{L}\p{M}']+/gu) || []));
 
   const units = [];
 

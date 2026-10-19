@@ -241,6 +241,95 @@ nlp_fast = spacy.load("en_core_web_sm", disable=["parser", "ner"])
 
 
 # ---------------------------------------------------------------------------
+# ARABIC SUPPORT  (detection + normalization used ONLY for matching/alignment)
+# ---------------------------------------------------------------------------
+
+_ARABIC_CHAR_RE  = re.compile(
+    "[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]"
+)
+# Harakat / Tashkeel (fatha, damma, kasra, sukun, shadda, tanween, dagger alef)
+# plus Quranic annotation marks.
+_AR_TASHKEEL_RE  = re.compile("[\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF]")
+_AR_INVISIBLE_RE = re.compile("[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]")
+_AR_ALEF_RE      = re.compile("[\u0623\u0625\u0622\u0671]")      # أ إ آ ٱ  -> ا
+# Anything that is not a word char / whitespace: covers ؟ ، ؛ . , ! ? " ' etc.
+_AR_PUNCT_RE     = re.compile(r"[^\w\s]|_")
+_AR_EDGE_RE      = re.compile(
+    r"^[^\w\u064B-\u065F\u0670\u06D6-\u06ED]+|[^\w\u064B-\u065F\u0670\u06D6-\u06ED]+$"
+)
+_AR_DIGIT_TABLE  = {
+    **{0x0660 + i: str(i) for i in range(10)},   # Arabic-Indic digits
+    **{0x06F0 + i: str(i) for i in range(10)},   # Extended Arabic-Indic digits
+}
+
+
+def contains_arabic(text: Optional[str]) -> bool:
+    """True if the text contains at least one Arabic-script character."""
+    return bool(text) and bool(_ARABIC_CHAR_RE.search(text))
+
+
+def normalize_arabic(text: str) -> str:
+    """Normalize Arabic text for matching ONLY (never for display).
+
+    - Strip Tashkeel/Harakat and Tatweel (kashida)
+    - Unify Alef forms (أ إ آ ٱ -> ا)
+    - Taa Marbuta -> Haa (ة -> ه), Alef Maksura -> Yaa (ى -> ي)
+    - Hamza-on-carrier (ؤ -> و, ئ -> ي) since ASR frequently drops hamza
+    - Strip Arabic + Latin punctuation, bidi marks; map Arabic-Indic digits
+    """
+    if not text:
+        return ""
+    text = unicodedata.normalize("NFKC", text)      # presentation forms -> base letters
+    text = _AR_INVISIBLE_RE.sub("", text)
+    text = _AR_TASHKEEL_RE.sub("", text)
+    text = text.replace("\u0640", "")               # tatweel
+    text = _AR_ALEF_RE.sub("\u0627", text)
+    text = text.replace("\u0629", "\u0647")         # ة -> ه
+    text = text.replace("\u0649", "\u064A")         # ى -> ي
+    text = text.replace("\u0624", "\u0648")         # ؤ -> و
+    text = text.replace("\u0626", "\u064A")         # ئ -> ي
+    text = text.replace("\u06CC", "\u064A").replace("\u06A9", "\u0643")  # Persian ی ک
+    text = text.translate(_AR_DIGIT_TABLE)
+    text = _AR_PUNCT_RE.sub(" ", text.lower())
+    return _MULTI_SPACE_RE.sub(" ", text).strip()
+
+
+def _normalize_arabic_pipeline(text: str, is_hypothesis: bool) -> str:
+    text = normalize_arabic(text)
+    if is_hypothesis:
+        text = _STUTTER_RE.sub(r"\1", text)
+    return text
+
+
+def _is_arabic_token(word: str) -> bool:
+    return bool(_ARABIC_CHAR_RE.search(word))
+
+
+def _strip_ar_article(word: str) -> str:
+    """Drop the definite article 'ال' (leaves >= 2 letters)."""
+    return word[2:] if word.startswith("\u0627\u0644") and len(word) >= 4 else word
+
+
+def _build_arabic_display_words(raw_reference: str, ref_words: List[str]) -> List[str]:
+    """Map each normalized reference token back to its original (diacritized) form.
+
+    Falls back to the normalized tokens if the mapping cannot be aligned 1:1.
+    """
+    norm_tokens: List[str] = []
+    display: List[str] = []
+    for chunk in strip_markup(raw_reference).split():
+        toks = normalize_arabic(chunk).split()
+        if len(toks) == 1:
+            shown = _AR_EDGE_RE.sub("", chunk) or toks[0]
+            norm_tokens.append(toks[0])
+            display.append(shown)
+        else:
+            norm_tokens.extend(toks)
+            display.extend(toks)
+    return display if norm_tokens == ref_words else list(ref_words)
+
+
+# ---------------------------------------------------------------------------
 # STAGE HELPER FUNCTIONS
 # ---------------------------------------------------------------------------
 
@@ -556,6 +645,10 @@ def normalize_text_advanced(
     if is_reference:
         text = strip_markup(text)
 
+    # Arabic-script text: dedicated normalization (English stages do not apply)
+    if contains_arabic(text):
+        return _normalize_arabic_pipeline(text, is_hypothesis)
+
     text = _s1_unicode_apostrophe(text)
     text = text.lower()
     text = _s2_abbrevs(text)
@@ -675,6 +768,7 @@ class EvaluationSession:
         "reference_text_raw", "mode",
         "ref_doc", "ref_tokens",
         "ref_words", "ref_lemmas", "ref_pos", "ref_vectors", "ref_metaphones",
+        "ref_display_words", "is_arabic",
     )
 
     def __init__(self, reference_text: str, mode: str = "strict") -> None:
@@ -695,6 +789,12 @@ class EvaluationSession:
         self.ref_vectors:   List[Optional[np.ndarray]] = [
             t.vector if t.has_vector else None for t in self.ref_tokens
         ]
+        # Arabic: keep original (diacritized) words for display; match on normalized ones
+        self.is_arabic: bool = contains_arabic(reference_text)
+        self.ref_display_words: List[str] = (
+            _build_arabic_display_words(reference_text, self.ref_words)
+            if self.is_arabic else list(self.ref_words)
+        )
         # Pre-compute Double Metaphone keys: O(1) phonetic lookup per token at eval time
         self.ref_metaphones: List[str] = [
             _metaphone_key(w) for w in self.ref_words
@@ -721,6 +821,13 @@ class EvaluationSession:
         # T0: exact
         if r_text == h_text:
             return "correct"
+
+        # Arabic tokens: English lemma/phonetic/semantic tiers are meaningless.
+        # Only accept the definite-article variant (الخال == خال).
+        if _is_arabic_token(r_text) or _is_arabic_token(h_text):
+            if _strip_ar_article(r_text) == _strip_ar_article(h_text):
+                return "correct (accepted variation)"
+            return None
 
         # T1: lemma (US/UK spelling + morphology + singular/plural units)
         if self.ref_lemmas[r_idx] == h_tok.lemma_:
@@ -802,14 +909,14 @@ class EvaluationSession:
                 for r_idx, h_tok in zip(range(i1, i2), hyp_tokens[j1:j2]):
                     st = self.get_token_match_status_fast(r_idx, h_tok)
                     results.append({
-                        "word":   self.ref_words[r_idx],
+                        "word":   self.ref_display_words[r_idx],
                         "status": st if st is not None else "correct",
                     })
 
             elif tag == "delete":
                 for r_idx in range(i1, i2):
                     results.append({
-                        "word": self.ref_words[r_idx], "status": "omitted"
+                        "word": self.ref_display_words[r_idx], "status": "omitted"
                     })
 
             elif tag == "insert":
@@ -829,7 +936,7 @@ class EvaluationSession:
                             continue
                         st = self.get_token_match_status_fast(ri, h_tok)
                         if st is not None:
-                            results.append({"word": self.ref_words[ri], "status": st})
+                            results.append({"word": self.ref_display_words[ri], "status": st})
                             matched_r.add(ri)
                             matched_h.add(hi)
                             break
@@ -838,7 +945,7 @@ class EvaluationSession:
                 free_r = [i for i in ref_idxs             if i not in matched_r]
                 free_h = [i for i in range(len(hyp_slice)) if i not in matched_h]
                 for ri, hi in zip(free_r, free_h):
-                    results.append({"word": self.ref_words[ri], "status": "substituted"})
+                    results.append({"word": self.ref_display_words[ri], "status": "substituted"})
                     matched_r.add(ri)
                     matched_h.add(hi)
 
@@ -846,7 +953,7 @@ class EvaluationSession:
                 for ri in ref_idxs:
                     if ri not in matched_r:
                         results.append({
-                            "word": self.ref_words[ri], "status": "omitted"
+                            "word": self.ref_display_words[ri], "status": "omitted"
                         })
                 for hi in range(len(hyp_slice)):
                     if hi not in matched_h:

@@ -684,7 +684,7 @@ def apply_word_soft_cap(text: str, max_words: int = MAX_EXTRACTED_WORDS_SOFT_CAP
 
 def validate_english_content(text: str) -> None:
 
-    """Validates that the extracted text is predominantly English."""
+    """Validates that the extracted text is readable English or Arabic (no other scripts)."""
 
     cleaned = text.strip()
 
@@ -698,7 +698,11 @@ def validate_english_content(text: str) -> None:
 
 
 
-    ascii_letters = sum(1 for c in cleaned if c.isascii() and c.isalpha())
+    ascii_letters = sum(
+        1 for c in cleaned
+        if c.isalpha() and (c.isascii() or "\u0600" <= c <= "\u06FF" or "\u0750" <= c <= "\u077F"
+                            or "\u08A0" <= c <= "\u08FF" or "\uFB50" <= c <= "\uFDFF" or "\uFE70" <= c <= "\uFEFF")
+    )
 
     total_letters = sum(1 for c in cleaned if c.isalpha())
 
@@ -708,7 +712,7 @@ def validate_english_content(text: str) -> None:
 
         raise ValueError(
 
-            "Only English language is currently supported. The uploaded document appears to be in another language."
+            "Only English and Arabic are currently supported. The uploaded document appears to be in another language."
 
         )
 

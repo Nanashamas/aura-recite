@@ -526,6 +526,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { X, RotateCcw } from "lucide-react";
 import { playTapSound } from "@/lib/soundFx";
+import { containsArabic } from "@/lib/arabicText";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // REUSABLE FEEDBACK BANNER (Tally Form ID: D4Lgrq)
@@ -762,7 +763,12 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
           className={`text-xs font-mono border rounded-xl p-2 px-2.5 leading-relaxed italic ${isDarkMode ? "bg-[#2C1A2E]/50 border-[#E04D75]/15 text-[#F3B2C0]/70" : "bg-[#FCE7EC]/80 border-[#F3BDCB] text-[#2C1A2E]/60"
             }`}
         >
-          {`"${transcribed_text || "No active speech input"}"`}
+          <span
+            dir={containsArabic(transcribed_text) ? "rtl" : "ltr"}
+            className={`block ${containsArabic(transcribed_text) ? "font-sans not-italic text-sm text-right" : ""}`}
+          >
+            {`"${transcribed_text || "No active speech input"}"`}
+          </span>
         </p>
       </div>
 
@@ -821,6 +827,10 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
 
   const { mode_used } = evaluationResult;
 
+  // Arabic detection drives right-to-left rendering of the diff chips + transcript
+  const isArabicResult = containsArabic(analysisState.map((item) => item.word).join(" "));
+  const isArabicTranscript = containsArabic(currentTranscript);
+
   // Calculate cutoff for active recited tokens
   const reversedActiveIdx = [...analysisState].reverse().findIndex(
     (item) =>
@@ -871,8 +881,12 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
     setCurrentTranscript((prevText) => {
       if (!prevText) return targetWord;
       if (misheardSnippet && prevText.toLowerCase().includes(misheardSnippet.toLowerCase())) {
-        const regex = new RegExp(`\\b${misheardSnippet}\\b`, "i");
-        return prevText.replace(regex, targetWord);
+        // NOTE: JS `\b` is ASCII-only and never matches around Arabic letters, so use whitespace anchors.
+        const escaped = misheardSnippet.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const regex = new RegExp(`(^|\\s)${escaped}(?=\\s|$)`, "i");
+        if (regex.test(prevText)) {
+          return prevText.replace(regex, (_, lead) => `${lead}${targetWord}`);
+        }
       }
       return `${prevText} (${targetWord}*)`;
     });
@@ -1028,6 +1042,8 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
       {/* 2. Token Diff Canvas with Interactive Semantic Chips & Overrides */}
       <div
         ref={containerRef}
+        dir={isArabicResult ? "rtl" : "ltr"}
+        style={isArabicResult ? { direction: "rtl", textAlign: "right" } : undefined}
         className="flex flex-wrap gap-1.5 text-sm sm:text-base leading-snug tracking-normal select-none min-h-[38px] items-start align-top p-0.5"
       >
         {activeAnalysis.map((item, idx) => {
@@ -1094,6 +1110,7 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
                     isDarkMode ? "bg-[#1A0D14]/95 border-[#3D2640] text-[#F3BDCB]" : "bg-[#2C1A2E] text-[#F9E0E7] border-[#5A3E5C]"
                   }`}
                   onClick={(e) => e.stopPropagation()}
+                  dir="ltr"
                 >
                   <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#F3BDCB]/20 text-[10px] font-bold uppercase tracking-wider text-[#F3BDCB]">
                     <span>Word Inspection</span>
@@ -1165,7 +1182,12 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
           className={`text-xs font-mono border rounded-xl p-2 px-2.5 leading-relaxed italic ${isDarkMode ? "bg-[#1A0D14]/60 border-[#3D2640]/80 text-[#7A526A]" : "bg-[#FCE7EC]/80 border-[#F3BDCB]/60 text-[#7A526A]"
             }`}
         >
-          {`"${currentTranscript || "No active speech input"}"`}
+          <span
+            dir={isArabicTranscript ? "rtl" : "ltr"}
+            className={`block ${isArabicTranscript ? "font-sans not-italic text-sm text-right" : ""}`}
+          >
+            {`"${currentTranscript || "No active speech input"}"`}
+          </span>
         </p>
       </div>
 
@@ -1212,7 +1234,12 @@ export default function GradingCanvas({
               className={`text-xs font-mono border rounded-xl p-2 px-2.5 leading-relaxed italic text-center ${isDarkMode ? "bg-[#1A0D14]/80 border-[#3D2640]/80 text-pink-400" : "bg-[#FCE7EC] border-[#F3BDCB]/60 text-pink-700"
                 }`}
             >
-              {`"${realTimeText}"`}
+              <span
+                dir={containsArabic(realTimeText) ? "rtl" : "ltr"}
+                className={`block ${containsArabic(realTimeText) ? "font-sans not-italic text-sm" : ""}`}
+              >
+                {`"${realTimeText}"`}
+              </span>
             </p>
           </div>
         )}
@@ -1275,7 +1302,12 @@ export default function GradingCanvas({
               className={`text-xs font-mono border rounded-xl p-2 px-2.5 leading-relaxed italic ${isDarkMode ? "bg-[#1A0D14]/80 border-[#3D2640]/80 text-pink-400" : "bg-[#FCE7EC] border-[#F3BDCB]/60 text-pink-700"
                 }`}
             >
-              {`"${realTimeText}"`}
+              <span
+                dir={containsArabic(realTimeText) ? "rtl" : "ltr"}
+                className={`block ${containsArabic(realTimeText) ? "font-sans not-italic text-sm text-right" : ""}`}
+              >
+                {`"${realTimeText}"`}
+              </span>
             </p>
           </div>
         )}

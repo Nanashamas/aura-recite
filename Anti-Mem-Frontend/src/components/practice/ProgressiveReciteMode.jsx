@@ -22,6 +22,7 @@ import {
   stopSpeaking,
 } from "@/lib/soundFx";
 import { parseSentenceTokens, cleanWord } from "@/lib/samplePassages";
+import { containsArabic, getSpeechLang } from "@/lib/arabicText";
 
 const ROUND_CONFIGS = [
   {
@@ -90,6 +91,9 @@ export default function ProgressiveReciteMode({
   const inputRefs = useRef({});
 
   const currentUnit = passage?.units?.[unitIndex] || null;
+  // Arabic target text => right-to-left rendering of the sentence / blanks / results
+  const isArabicUnit = containsArabic(currentUnit?.target || "");
+  const textDir = isArabicUnit ? "rtl" : "ltr";
   const currentRound = ROUND_CONFIGS[currentRoundIndex];
 
   // Tokenize target sentence into pure word tokens with separated static punctuation
@@ -214,7 +218,7 @@ export default function ProgressiveReciteMode({
     if (!token) return;
 
     const pureWord = token.word;
-    const cleanLetters = pureWord.replace(/[^a-zA-Z0-9]/g, "");
+    const cleanLetters = pureWord.replace(/[^\p{L}\p{N}]/gu, "");
     const totalLetters = cleanLetters.length || pureWord.length;
 
     // Count how many letters currently revealed
@@ -305,14 +309,27 @@ export default function ProgressiveReciteMode({
         const recognition = new SpeechRecognition();
         recognition.continuous = true;
         recognition.interimResults = true;
-        recognition.lang = "en-US";
+        // Language follows the text being recited: Arabic => ar-SA, otherwise en-US
+        const currentText =
+          currentUnit?.target || (passage?.units || []).map((u) => u.target).join(" ") || "";
+        recognition.lang = getSpeechLang(currentText);
+
+        // Each final result is kept once (keyed by result index) so interim updates never duplicate text
+        const finalizedResults = new Map();
 
         recognition.onresult = (event) => {
-          let fullTranscript = "";
+          let interimTranscript = "";
           for (let i = 0; i < event.results.length; i++) {
-            fullTranscript += event.results[i][0].transcript + " ";
+            const result = event.results[i];
+            const part = result[0].transcript;
+            if (result.isFinal) {
+              if (!finalizedResults.has(i)) finalizedResults.set(i, part.trim());
+            } else {
+              interimTranscript += part + " ";
+            }
           }
-          setSpeechTranscript(fullTranscript.trim());
+          const finalTranscript = Array.from(finalizedResults.values()).join(" ");
+          setSpeechTranscript(`${finalTranscript} ${interimTranscript}`.trim());
         };
 
         recognition.onerror = (err) => {
@@ -560,8 +577,8 @@ export default function ProgressiveReciteMode({
 
 
 const handleStage3Override = async (index, expectedWord, spokenWord) => {
-  const expected = (expectedWord || tokens[index]?.word || "").trim().toLowerCase();
-  const spoken = (spokenWord || "").trim().toLowerCase();
+  const expected = cleanWord(expectedWord || tokens[index]?.word || "");
+  const spoken = cleanWord(spokenWord || "");
 
   // 1. Save locally in localStorage so the app learns it permanently across sessions
   if (expected && spoken) {
@@ -666,7 +683,10 @@ const handleStage3Override = async (index, expectedWord, spokenWord) => {
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#7A526A] shrink-0">
               Previous Sentence:
             </span>
-            <p className="text-xs font-medium text-[#2C1A2E] italic truncate">
+            <p
+              dir={containsArabic(currentUnit.anchor) ? "rtl" : "ltr"}
+              className={`text-xs font-medium text-[#2C1A2E] truncate ${containsArabic(currentUnit.anchor) ? "" : "italic"}`}
+            >
               &ldquo;{currentUnit.anchor}&rdquo;
             </p>
           </div>
@@ -712,7 +732,7 @@ const handleStage3Override = async (index, expectedWord, spokenWord) => {
           )}
 
           {/* Interactive Sentence with inline editable blanks & attached static punctuation */}
-          <div className="flex flex-wrap gap-x-2 gap-y-3 items-center leading-loose text-base font-serif">
+          <div dir={textDir} className="flex flex-wrap gap-x-2 gap-y-3 items-center leading-loose text-base font-serif">
             {tokens.map((token, idx) => {
               const isHidden = hiddenWordIndices.has(idx);
 
@@ -738,6 +758,7 @@ const handleStage3Override = async (index, expectedWord, spokenWord) => {
                       <input
                         ref={(el) => (inputRefs.current[idx] = el)}
                         type="text"
+                        dir={textDir}
                         value={userVal}
                         onChange={(e) => handleBlankChange(idx, e.target.value)}
                         onKeyDown={(e) => handleBlankKeyDown(idx, e)}
@@ -849,7 +870,7 @@ const handleStage3Override = async (index, expectedWord, spokenWord) => {
           {/* ══ STAGE 3 INTERACTIVE BLANKS / VISUAL REAL-TIME SLOTS ══ */}
           {stage3InputMode === "type" ? (
             /* Mode A: Interactive Non-Linear Blank Typing for All Words with Attached Static Punctuation */
-            <div className="flex flex-wrap gap-x-2 gap-y-2.5 items-center leading-loose text-base font-serif py-1">
+            <div dir={textDir} className="flex flex-wrap gap-x-2 gap-y-2.5 items-center leading-loose text-base font-serif py-1">
               {tokens.map((token, idx) => {
                 const evalItem = evaluatedResults?.[idx];
                 const isCorrect = evalItem?.status === "correct";
@@ -872,6 +893,7 @@ const handleStage3Override = async (index, expectedWord, spokenWord) => {
                       <input
                         ref={(el) => (inputRefs.current[idx] = el)}
                         type="text"
+                        dir={textDir}
                         value={userVal}
                         onChange={(e) => handleBlankChange(idx, e.target.value)}
                         onKeyDown={(e) => handleBlankKeyDown(idx, e)}
@@ -917,7 +939,7 @@ const handleStage3Override = async (index, expectedWord, spokenWord) => {
           ) : (
             /* Mode B: Voice Recitation with Live Slot Streaming & Attached Static Punctuation */
             <div className="flex flex-col gap-3">
-              <div className="min-h-[50px] p-2.5 rounded-xl border border-dashed flex flex-wrap items-center gap-2 bg-[#F9E0E7] border-[#F3BDCB]">
+              <div dir={textDir} className="min-h-[50px] p-2.5 rounded-xl border border-dashed flex flex-wrap items-center gap-2 bg-[#F9E0E7] border-[#F3BDCB]">
                 {tokens.map((token, idx) => {
                   const streamedWord = stage3StreamedWords[idx];
 
@@ -999,7 +1021,7 @@ const handleStage3Override = async (index, expectedWord, spokenWord) => {
                 </span>
               </div>
 
-              <div className="flex flex-wrap gap-1.5 items-center">
+              <div dir={textDir} className="flex flex-wrap gap-1.5 items-center">
                 {evaluatedResults
                   .filter((item) => item.userValue && item.userValue.trim().length > 0)
                   .map((item, idx) => {

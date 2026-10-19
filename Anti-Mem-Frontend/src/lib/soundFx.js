@@ -1,6 +1,8 @@
 // Web Audio API Sound Synthesizer & Speech Synthesis Utility
 // Zero external audio files required - works instantly & reliably in all modern browsers.
 
+import { containsArabic } from "@/lib/arabicText";
+
 let audioCtx = null;
 
 function getAudioContext() {
@@ -256,6 +258,17 @@ export function playGentleRetryChime() {
 /**
  * Browser Speech Synthesis for Anchor Audio Playback
  */
+function pickVoiceForLang(voices, targetPrefix) {
+  const norm = (v) => (v.lang || "").toLowerCase().replace("_", "-");
+  const matching = (voices || []).filter((v) => norm(v).startsWith(targetPrefix));
+  return (
+    matching.find((v) => /Natural|Google|Tariq|Maged|Hoda|Zira|Laila|Samantha|Daniel/i.test(v.name)) ||
+    matching.find((v) => norm(v) === (targetPrefix === "ar" ? "ar-sa" : "en-us")) ||
+    matching[0] ||
+    null
+  );
+}
+
 export function speakAnchorText(text, onStart, onEnd) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     alert("Speech synthesis is not supported in this browser.");
@@ -266,19 +279,22 @@ export function speakAnchorText(text, onStart, onEnd) {
   window.speechSynthesis.cancel();
 
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "en-US";
-  utterance.rate = 0.92; // Slightly measured, clear cadence for recitation
+
+  // Detect the language from the text being spoken (Arabic vs. English)
+  const isArabic = containsArabic(text);
+  utterance.lang = isArabic ? "ar-SA" : "en-US";
+  utterance.rate = isArabic ? 0.85 : 0.92;
   utterance.pitch = 1.0;
 
-  // Try selecting a natural English voice if available
-  const voices = window.speechSynthesis.getVoices();
-  const naturalVoice = voices.find(
-    (v) => (v.lang.startsWith("en") && (v.name.includes("Natural") || v.name.includes("Google") || v.name.includes("Samantha") || v.name.includes("Daniel")))
-  ) || voices.find((v) => v.lang.startsWith("en"));
+  // Select a voice that matches the text language
+  const targetPrefix = isArabic ? "ar" : "en";
+  const synth = window.speechSynthesis;
 
-  if (naturalVoice) {
-    utterance.voice = naturalVoice;
-  }
+  const assignVoice = () => {
+    const voice = pickVoiceForLang(synth.getVoices(), targetPrefix);
+    if (voice) utterance.voice = voice;
+    return !!voice;
+  };
 
   if (onStart) utterance.onstart = onStart;
   if (onEnd) utterance.onend = onEnd;
@@ -287,7 +303,24 @@ export function speakAnchorText(text, onStart, onEnd) {
     if (onEnd) onEnd();
   };
 
-  window.speechSynthesis.speak(utterance);
+  const hasVoice = assignVoice();
+
+  // Browsers load voices asynchronously; on the first call the list may still be empty.
+  if (!hasVoice && synth.getVoices().length === 0 && typeof synth.addEventListener === "function") {
+    let spoken = false;
+    const speakNow = () => {
+      if (spoken) return;
+      spoken = true;
+      synth.removeEventListener("voiceschanged", speakNow);
+      assignVoice();
+      synth.speak(utterance);
+    };
+    synth.addEventListener("voiceschanged", speakNow);
+    setTimeout(speakNow, 400);
+    return utterance;
+  }
+
+  synth.speak(utterance);
   return utterance;
 }
 

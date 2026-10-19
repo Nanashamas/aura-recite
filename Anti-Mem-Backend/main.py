@@ -45,6 +45,7 @@ from engine import (
     heal_split_compounds,
     normalize_and_tokenize,
     normalize_text_advanced,
+    contains_arabic,
 )
 from extractor import (
     extract_document_reference_text,
@@ -188,7 +189,7 @@ class WSActionPayload(BaseModel):
 def _render_tts_sync(text: str) -> str:
     """Synchronous internal worker function for TTS synthesis."""
     try:
-        tts = gTTS(text=text, lang='en')
+        tts = gTTS(text=text, lang='ar' if contains_arabic(text) else 'en')
         fp = io.BytesIO()
         tts.write_to_fp(fp)
         fp.seek(0)
@@ -205,7 +206,7 @@ async def generate_tts_base64_async(text: str) -> str:
     return await asyncio.to_thread(_render_tts_sync, text)
 
 
-def transcribe_audio_buffer_sync(audio_bytes: bytes) -> str:
+def transcribe_audio_buffer_sync(audio_bytes: bytes, language: str = "en") -> str:
     """Synchronous Whisper transcription executed in worker thread bounded by semaphore."""
     if not whisper_model:
         raise RuntimeError("Whisper model is not initialized.")
@@ -217,7 +218,7 @@ def transcribe_audio_buffer_sync(audio_bytes: bytes) -> str:
         no_speech_threshold=0.6,           # Drops segments where speech confidence is low
         beam_size=1,
         best_of=1,
-        language="en",
+        language=language,
         vad_filter=True,
         vad_parameters=dict(min_silence_duration_ms=1000, speech_pad_ms=100),
         condition_on_previous_text=False
@@ -244,6 +245,12 @@ async def transcribe_audio_with_gemini(
         "Output ONLY the exact spoken words without notes or intros."
     )
     
+    if contains_arabic(reference_hint):
+        prompt += (
+            " The speech is in Arabic. Write the transcript in Arabic script only "
+            "(no transliteration, no translation)."
+        )
+
     if not mime_type or mime_type == "application/octet-stream":
         mime_type = "audio/wav"
 
@@ -316,7 +323,7 @@ async def transcribe_audio_with_gemini(
                     segments, _ = whisper_model.transcribe(
                         temp_path,
                         beam_size=1,
-                        language="en",
+                        language="ar" if contains_arabic(reference_hint) else "en",
                         vad_filter=True,
                         initial_prompt=f"Reference keywords: {reference_hint[:200]}" if reference_hint else None
                     )
@@ -374,7 +381,8 @@ async def verify_recitation_endpoint(
         cleaned_transcription = normalize_transcript_with_aliases(raw_transcription)
 
         # ── Step 2: Compute local token-level diff (< 0.005s CPU) ────────────
-        normalized_reference = normalize_text_advanced(reference_text, is_reference=True)
+        # Arabic keeps raw text so display words retain their diacritics (the engine normalizes internally)
+        normalized_reference = reference_text if contains_arabic(reference_text) else normalize_text_advanced(reference_text, is_reference=True)
         eval_mode = mode if mode != "smart" else "semantic"
         session = EvaluationSession(normalized_reference, mode=eval_mode)
         
@@ -444,16 +452,17 @@ async def verify_recitation_endpoint(
 class RecitationSessionHandler:
     def __init__(self, reference_text: str, mode: str = "strict"):
         self.mode = mode
+        self.language = "ar" if contains_arabic(reference_text) else "en"
         self.accumulated_live_text = ""
         self.hinted_indices: Set[int] = set()
         self.revealed_indices: Set[int] = set()
         
-        normalized_ref = normalize_text_advanced(reference_text, is_reference=True)
+        normalized_ref = reference_text if contains_arabic(reference_text) else normalize_text_advanced(reference_text, is_reference=True)
         self.eval_session = EvaluationSession(normalized_ref, mode=self.mode)
         self.ref_tokens = self.eval_session.ref_tokens
 
     def get_initial_words_status(self) -> List[Dict[str, str]]:
-        return [{"word": tok.text, "status": "pending"} for tok in self.ref_tokens]
+        return [{"word": w, "status": "pending"} for w in self.eval_session.ref_display_words]
 
     def _calculate_evaluation_state(self, current_eval: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int, int]:
         # 1. Apply hinted/revealed overrides on reference positions
@@ -505,16 +514,22 @@ class RecitationSessionHandler:
         if target_idx < len(self.ref_tokens):
             self.hinted_indices.add(target_idx)
             target_token = self.ref_tokens[target_idx]
-            next_word = target_token.text
+            next_word = self.eval_session.ref_display_words[target_idx]
             first_letter = next_word[0] if len(next_word) > 0 else ""
             
             temp_eval = self.eval_session.evaluate_full_transport(current_normalized)
             updated_status, session_score, _ = self._calculate_evaluation_state(temp_eval)
-            audio_payload = await generate_tts_base64_async(f"Starts with {first_letter}")
+            audio_payload = await generate_tts_base64_async(
+                f"\u062a\u0628\u062f\u0623 \u0628\u062d\u0631\u0641 {first_letter}" if self.language == "ar" else f"Starts with {first_letter}"
+            )
             
             return {
                 "status": "hint_provided",
-                "message": f"The next word starts with the letter: {first_letter.upper()}",
+                "message": (
+                    f"\u0627\u0644\u0643\u0644\u0645\u0629 \u0627\u0644\u062a\u0627\u0644\u064a\u0629 \u062a\u0628\u062f\u0623 \u0628\u062d\u0631\u0641: {first_letter}"
+                    if self.language == "ar"
+                    else f"The next word starts with the letter: {first_letter.upper()}"
+                ),
                 "letter": first_letter,
                 "audio": audio_payload,
                 "words_status": updated_status,
@@ -534,7 +549,7 @@ class RecitationSessionHandler:
         if target_idx < len(self.ref_tokens):
             self.revealed_indices.add(target_idx)
             target_token = self.ref_tokens[target_idx]
-            next_word = target_token.text
+            next_word = self.eval_session.ref_display_words[target_idx]
             
             self.accumulated_live_text = f"{self.accumulated_live_text} {next_word}".strip()
             
@@ -545,7 +560,7 @@ class RecitationSessionHandler:
             
             return {
                 "status": "reveal_provided",
-                "message": f"The next word is: {next_word}",
+                "message": f"\u0627\u0644\u0643\u0644\u0645\u0629 \u0627\u0644\u062a\u0627\u0644\u064a\u0629: {next_word}" if self.language == "ar" else f"The next word is: {next_word}",
                 "word": next_word,
                 "audio": audio_payload,
                 "words_status": updated_status,
@@ -754,7 +769,7 @@ async def live_recitation_websocket(websocket: WebSocket, token: Optional[str] =
 
                 try:
                     async with inference_semaphore:
-                        spoken_chunk = await asyncio.to_thread(transcribe_audio_buffer_sync, audio_bytes)
+                        spoken_chunk = await asyncio.to_thread(transcribe_audio_buffer_sync, audio_bytes, session_handler.language)
                     if spoken_chunk:
                         response = await session_handler.process_spoken_chunk(spoken_chunk)
                         if response:
@@ -797,7 +812,7 @@ async def live_recitation_websocket(websocket: WebSocket, token: Optional[str] =
                     try:
                         audio_bytes = base64.b64decode(action_payload.audio)
                         async with inference_semaphore:
-                            spoken_chunk = await asyncio.to_thread(transcribe_audio_buffer_sync, audio_bytes)
+                            spoken_chunk = await asyncio.to_thread(transcribe_audio_buffer_sync, audio_bytes, session_handler.language)
                     except Exception as e:
                         logger.error(f"Base64 transcription error: {e}")
                         continue
@@ -860,7 +875,7 @@ async def verify_recitation_endpoint(
         cleaned_transcription = normalize_transcript_with_aliases(raw_transcription)
 
         # ── Step 2: Compute token-level diff ────────────────────────────────
-        normalized_reference = normalize_text_advanced(reference_text, is_reference=True)
+        normalized_reference = reference_text if contains_arabic(reference_text) else normalize_text_advanced(reference_text, is_reference=True)
         eval_mode = mode if mode != "smart" else "semantic"  # fallback engine for smart mode diff
         session = EvaluationSession(normalized_reference, mode=eval_mode)
         

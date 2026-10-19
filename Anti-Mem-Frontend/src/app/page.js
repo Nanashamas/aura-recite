@@ -12,6 +12,7 @@ import FeedbackWidget from "@/components/FeedbackWidget";
 import OnboardingTour, { TOUR_STORAGE_KEY } from "@/components/OnboardingTour";
 import Tooltip from "@/components/Tooltip";
 import { playTapSound } from "@/lib/soundFx";
+import { containsArabic, getSpeechLang } from "@/lib/arabicText";
 import { Camera, ArrowLeft, ArrowRight, ChevronRight, RotateCcw } from "lucide-react";
 
 export default function Home() {
@@ -38,7 +39,6 @@ export default function Home() {
 
   const [hintMessage, setHintMessage] = useState("");
   const [revealMessage, setRevealMessage] = useState("");
-  // const [inputLanguageError, setInputLanguageError] = useState("");
 
   // Upload Modal & Multi-Image States
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -71,6 +71,8 @@ export default function Home() {
 
   // Calculate current word count for input limits & soft cap
   const currentWordCount = referenceText.trim() ? referenceText.trim().split(/\s+/).length : 0;
+  // Arabic reference text => right-to-left layout + ar-SA speech recognition
+  const isArabicReference = containsArabic(referenceText);
   const isWordCapExceeded = currentWordCount > 1500;
 
   const handleDocumentFile = async (file) => {
@@ -199,26 +201,6 @@ export default function Home() {
   useEffect(() => {
     isLiveActiveRef.current = isLiveActive;
   }, [isLiveActive]);
-
-  // useEffect(() => {
-  //   if (!referenceText.trim()) {
-  //     setInputLanguageError("");
-  //     return;
-  //   }
-  //   const nonEnglishRegex = /[^\P{L}\p{Script=Latin}]/u;
-  //   if (nonEnglishRegex.test(referenceText)) {
-  //     setInputLanguageError("Validation Error: Only English text input is supported. Voice features have been locked.");
-  //   } else {
-  //     setInputLanguageError("");
-  //   }
-  // }, [referenceText]);
-
-  const nonEnglishRegex = /[^\P{L}\p{Script=Latin}]/u;
-  const inputLanguageError = !referenceText.trim()
-    ? ""
-    : nonEnglishRegex.test(referenceText)
-      ? "Please input English text only."
-      : "";
 
   useEffect(() => {
     let interval;
@@ -496,7 +478,11 @@ export default function Home() {
     const recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = "en-US";
+    // Speech recognition language follows the reference text: Arabic => ar-SA, otherwise en-US
+    recognition.lang = getSpeechLang(referenceText);
+
+    // Each final result index is forwarded to the backend exactly once (no duplicated chunks)
+    const sentFinalIndices = new Set();
 
     recognition.onresult = (event) => {
       if (!isLiveActiveRef.current) return;
@@ -505,10 +491,13 @@ export default function Home() {
       let finalWordChunk = "";
 
       for (let i = event.resultIndex; i < event.results.length; ++i) {
+        const transcriptPart = event.results[i][0].transcript;
         if (event.results[i].isFinal) {
-          finalWordChunk += event.results[i][0].transcript;
+          if (sentFinalIndices.has(i)) continue;
+          sentFinalIndices.add(i);
+          finalWordChunk += transcriptPart;
         } else {
-          interimTranscript += event.results[i][0].transcript;
+          interimTranscript += transcriptPart;
         }
       }
 
@@ -553,6 +542,8 @@ export default function Home() {
     };
 
     recognition.onend = () => {
+      // Result indices restart from 0 on every (re)start of the session
+      sentFinalIndices.clear();
       if (isLiveActiveRef.current && !isRestartingRef.current) {
         try {
           recognition.start();
@@ -585,10 +576,6 @@ export default function Home() {
     } else {
       if (!referenceText.trim()) {
         alert("Please input ground truth text before engaging the Live Assistant configuration.");
-        return;
-      }
-      if (inputLanguageError) {
-        alert("Please clean your input text. Only English is allowed.");
         return;
       }
 
@@ -760,7 +747,7 @@ export default function Home() {
         : null
       : evaluationResult;
 
-  const isAssistantLocked = !!inputLanguageError || !referenceText.trim();
+  const isAssistantLocked = !referenceText.trim();
   const shouldHideText = isLiveActive || isBatchRecording;
   const hasEvaluation = !!derivedEvaluationResult || isLoading || !!error;
   const isWelcomeState = !hasEvaluation && !isLiveActive && experienceMode !== "practice";
@@ -1087,7 +1074,10 @@ export default function Home() {
                           Streaming
                         </span>
                       </div>
-                      <p className="text-xs font-mono leading-relaxed italic">
+                      <p
+                        dir={containsArabic(liveTranscript) ? "rtl" : "ltr"}
+                        className={`text-xs leading-relaxed ${containsArabic(liveTranscript) ? "font-sans text-sm text-right" : "font-mono italic"}`}
+                      >
                         {`"${liveTranscript || "Listening for speech..."}"`}
                       </p>
                     </div>
@@ -1159,18 +1149,6 @@ export default function Home() {
 
               {/* ══ BOTTOM SECTION: INPUT BAR (Gemini-style, PINNED) ══════════ */}
               <div className="shrink-0 w-full z-20 pt-1 pb-1">
-                {/* Language validation error */}
-                {inputLanguageError && (
-                  <div
-                    className={`mb-3 px-4 py-3 rounded-xl text-xs font-semibold leading-relaxed border fade-slide-up ${isDarkMode
-                      ? "bg-rose-950/30 border-rose-500/30 text-rose-400"
-                      : "bg-rose-50 border-rose-200 text-rose-600"
-                      }`}
-                  >
-                    ⚠️ {inputLanguageError}
-                  </div>
-                )}
-
                 {/* Document Extraction Error Alert */}
                 {extractError && (
                   <div
@@ -1274,6 +1252,8 @@ export default function Home() {
                   <div className="relative">
                     <textarea
                       id="reference-text-input"
+                      dir={isArabicReference ? "rtl" : "ltr"}
+                      lang={isArabicReference ? "ar" : "en"}
                       value={referenceText}
                       onChange={(e) => setReferenceText(e.target.value)}
                       disabled={shouldHideText || isExtracting}
@@ -1281,7 +1261,10 @@ export default function Home() {
                       rows={2}
                       className={`w-full px-4 pt-3 pb-2 text-xs sm:text-sm leading-relaxed bg-transparent border-none outline-none resize-none transition-all placeholder-opacity-100 ${shouldHideText ? "blur-sm select-none pointer-events-none" : ""
                         } ${isDarkMode ? "text-[#FCE7EC] placeholder-[#E04D75]/50" : "text-[#2C1A2E] placeholder-[#A88295]"}`}
-                      style={{ minHeight: "62px" }}
+                      style={{
+                        minHeight: "62px",
+                        ...(isArabicReference ? { direction: "rtl", textAlign: "right" } : {}),
+                      }}
                     />
 
                     {/* Recording active overlay */}
@@ -1363,7 +1346,7 @@ export default function Home() {
                         <Tooltip text="Word-for-word accuracy" position="top">
                           <button
                             id="rigor-strict-btn"
-                            disabled={!!inputLanguageError || shouldHideText || isExtracting}
+                            disabled={shouldHideText || isExtracting}
                             onClick={() => setEvaluationMode("strict")}
                             className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all duration-200 ${evaluationMode === "strict"
                               ? isDarkMode
@@ -1372,7 +1355,7 @@ export default function Home() {
                               : isDarkMode
                                 ? "text-[#F3B2C0] hover:text-white"
                                 : "text-[#7A526A] hover:text-[#2C1A2E]"
-                              } ${!!inputLanguageError || shouldHideText || isExtracting
+                              } ${shouldHideText || isExtracting
                                 ? "opacity-40 cursor-not-allowed"
                                 : "cursor-pointer"
                               }`}
@@ -1385,7 +1368,7 @@ export default function Home() {
                         <Tooltip text="Forgiving of minor changement for word forms like synonyms" position="top">
                           <button
                             id="rigor-semantic-btn"
-                            disabled={!!inputLanguageError || shouldHideText || isExtracting}
+                            disabled={shouldHideText || isExtracting}
                             onClick={() => setEvaluationMode("semantic")}
                             className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all duration-200 ${evaluationMode === "semantic"
                               ? isDarkMode
@@ -1394,7 +1377,7 @@ export default function Home() {
                               : isDarkMode
                                 ? "text-[#F3B2C0] hover:text-white"
                                 : "text-[#7A526A] hover:text-[#2C1A2E]"
-                              } ${!!inputLanguageError || shouldHideText || isExtracting
+                              } ${shouldHideText || isExtracting
                                 ? "opacity-40 cursor-not-allowed"
                                 : "cursor-pointer"
                               }`}
@@ -1408,7 +1391,7 @@ export default function Home() {
                           <Tooltip text="Analysis for whole passage'concept" position="top">
                             <button
                               id="rigor-smart-btn"
-                              disabled={!!inputLanguageError || shouldHideText || isExtracting}
+                              disabled={shouldHideText || isExtracting}
                               onClick={() => setEvaluationMode("smart")}
                               className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all duration-200 flex items-center gap-1 ${evaluationMode === "smart"
                                 ? isDarkMode
@@ -1417,7 +1400,7 @@ export default function Home() {
                                 : isDarkMode
                                   ? "text-[#F3B2C0]/70 hover:text-[#F3B2C0]"
                                   : "text-[#7A526A] hover:text-[#2C1A2E]"
-                                } ${!!inputLanguageError || shouldHideText || isExtracting
+                                } ${shouldHideText || isExtracting
                                   ? "opacity-40 cursor-not-allowed"
                                   : "cursor-pointer"
                                 }`}
@@ -1616,16 +1599,16 @@ export default function Home() {
                               <button
                                 id="tour-step-mic-btn"
                                 type="button"
-                                disabled={!referenceText || isLoading || !!inputLanguageError}
+                                disabled={!referenceText || isLoading}
                                 onClick={startRecording}
-                                className={`w-11 h-11 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer ${!referenceText || isLoading || !!inputLanguageError
+                                className={`w-11 h-11 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer ${!referenceText || isLoading
                                   ? isDarkMode
                                     ? "bg-[#E04D75]/[0.04] text-[#E04D75]/30 cursor-not-allowed"
                                     : "bg-[#F3BDCB]/30 text-[#E04D75]/30 cursor-not-allowed"
                                   : "hover:scale-105 active:scale-95 shadow-md shadow-pink-500/20 hover:brightness-90"
                                   }`}
                                 style={
-                                  !referenceText || isLoading || !!inputLanguageError
+                                  !referenceText || isLoading
                                     ? {}
                                     : {
                                       background: isDarkMode ? "rgba(224,77,117,0.18)" : "#E04D75",
