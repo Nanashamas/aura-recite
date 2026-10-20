@@ -96,6 +96,7 @@ export default function useVerifyRecitation() {
     verifyRecitation,
     cancelVerification,
     clearEvaluation: cancelVerification,
+    resetError: () => setError(null),
     isLoading,
     error,
     evaluationResult,

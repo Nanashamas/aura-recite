@@ -58,7 +58,7 @@ except ImportError:
     _vision_client = None
 
 # Model used for vision / OCR tasks
-_VISION_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+_VISION_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
 
 # Instruction sent to the model for every OCR/transcription request
 _TRANSCRIPTION_INSTRUCTION = (

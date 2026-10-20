@@ -142,7 +142,7 @@ export default function PracticeArena({
 
               {inputText.trim() && (
                 <div className="flex items-center justify-between text-[11px] text-[#7A526A] mt-1.5 px-1">
-                  <span>{inputText.trim().split(/\s+/).filter(Boolean).length} words</span>
+                  <span>{inputText.replace(/[\u2014\u2013\-]/g, " ").trim().split(/\s+/).filter(Boolean).length} words</span>
                   <span>{splitIntoSentences(inputText.trim()).length} sentence(s)</span>
                 </div>
               )}

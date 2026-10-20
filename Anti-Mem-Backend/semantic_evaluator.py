@@ -39,7 +39,7 @@ DEFAULT_PROVIDER: str = os.getenv("RECITATION_EVAL_PROVIDER", "gemini").lower().
 
 # Google Gemini Settings
 GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_API_KEY", "")
-GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
 GEMINI_TEMPERATURE: float = float(os.getenv("GEMINI_TEMPERATURE", "0.1"))
 GEMINI_TIMEOUT_S: float = float(os.getenv("GEMINI_TIMEOUT_S", "25.0"))
 

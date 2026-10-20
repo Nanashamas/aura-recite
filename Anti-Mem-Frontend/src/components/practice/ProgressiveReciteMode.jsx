@@ -454,7 +454,7 @@ export default function ProgressiveReciteMode({
       if (isRecording) {
         stopVoiceRecording();
       }
-      inputWords = speechTranscript.trim().split(/\s+/).filter(Boolean);
+      inputWords = speechTranscript.replace(/[\u2014\u2013\-]/g, " ").trim().split(/\s+/).filter(Boolean);
     } else {
       // Stage 3 Typing mode: read directly from non-linear blankValues
       const hasAnyInput = Object.values(blankValues).some((v) => (v || "").trim().length > 0);
@@ -579,7 +579,7 @@ export default function ProgressiveReciteMode({
   // Spoken transcript words streamed live in Stage 3 Voice Mode
   const stage3StreamedWords = useMemo(() => {
     if (stage3InputMode !== "voice") return [];
-    return speechTranscript.trim().split(/\s+/).filter(Boolean);
+    return speechTranscript.replace(/[\u2014\u2013\-]/g, " ").trim().split(/\s+/).filter(Boolean);
   }, [stage3InputMode, speechTranscript]);
 
 

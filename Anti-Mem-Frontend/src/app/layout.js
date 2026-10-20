@@ -14,9 +14,18 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: "cover",
+  themeColor: "#FFF5F6",
+};
+
 export const metadata = {
-  title: "Memorization AI — Acoustic Recitation Evaluator",
-  description: "Premium AI-powered recitation evaluation. Test your memorization accuracy with real-time word-by-word acoustic analysis.",
+  title: "Aura Recite - Memorize & Recite Orally with AI",
+  description: "AI-powered recitation evaluation. Test your memorization accuracy with real-time word-by-word analysis.",
 };
 
 export default function RootLayout({ children }) {

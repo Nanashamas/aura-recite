@@ -305,3 +305,18 @@ body {
     pointer-events: none !important;
   }
 }
+
+/* ── Mobile Native App Ergonomics & Safe Areas ── */
+.safe-area-top {
+  padding-top: max(12px, env(safe-area-inset-top, 12px));
+}
+
+.safe-area-bottom {
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 16px));
+}
+
+.mobile-app-shell {
+  height: 100vh;
+  height: 100dvh;
+  overscroll-behavior-y: none;
+}

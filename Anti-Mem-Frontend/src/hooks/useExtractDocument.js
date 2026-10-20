@@ -152,7 +152,7 @@ export default function useExtractDocument() {
       if (extracted) {
         setExtractedMeta({
           filename: `${files.length} pages combined`,
-          wordCount: data.word_count || extracted.trim().split(/\s+/).length,
+          wordCount: data.word_count || extracted.replace(/[\u2014\u2013\-]/g, " ").trim().split(/\s+/).filter(Boolean).length,
           pagesProcessed: files.length,
         });
         return extracted;

@@ -280,6 +280,7 @@ def normalize_arabic(text: str) -> str:
     if not text:
         return ""
     text = unicodedata.normalize("NFKC", text)      # presentation forms -> base letters
+    text = re.sub(r"[\u2014\u2013\-]+", " ", text)  # dashes/hyphens -> space before punct stripping
     text = _AR_INVISIBLE_RE.sub("", text)
     text = _AR_TASHKEEL_RE.sub("", text)
     text = text.replace("\u0640", "")               # tatweel
@@ -317,7 +318,8 @@ def _build_arabic_display_words(raw_reference: str, ref_words: List[str]) -> Lis
     """
     norm_tokens: List[str] = []
     display: List[str] = []
-    for chunk in strip_markup(raw_reference).split():
+    cleaned_ref = re.sub(r"[\u2014\u2013\-]+", " ", strip_markup(raw_reference))
+    for chunk in cleaned_ref.split():
         toks = normalize_arabic(chunk).split()
         if len(toks) == 1:
             shown = _AR_EDGE_RE.sub("", chunk) or toks[0]
@@ -327,6 +329,19 @@ def _build_arabic_display_words(raw_reference: str, ref_words: List[str]) -> Lis
             norm_tokens.extend(toks)
             display.extend(toks)
     return display if norm_tokens == ref_words else list(ref_words)
+
+
+def _build_display_words(raw_reference: str, ref_words: List[str]) -> List[str]:
+    """Map normalized reference tokens back to raw reference words with original casing, cleanly split on dashes."""
+    cleaned = re.sub(r"[\u2014\u2013\-]+", " ", strip_markup(raw_reference))
+    raw_tokens = []
+    for chunk in cleaned.split():
+        w = re.sub(r"^[^\w]+|[^\w]+$", "", chunk)
+        if w:
+            raw_tokens.append(w)
+    if len(raw_tokens) == len(ref_words):
+        return raw_tokens
+    return list(ref_words)
 
 
 # ---------------------------------------------------------------------------
@@ -645,6 +660,9 @@ def normalize_text_advanced(
     if is_reference:
         text = strip_markup(text)
 
+    # Explicitly replace all types of hyphens and dashes with a single whitespace before further processing
+    text = re.sub(r"[\u2014\u2013\u2010-\u2015\u2212\-]+", " ", text)
+
     # Arabic-script text: dedicated normalization (English stages do not apply)
     if contains_arabic(text):
         return _normalize_arabic_pipeline(text, is_hypothesis)
@@ -684,12 +702,8 @@ def normalize_text(text: str) -> str:
         return ""
     text = text.lower().strip()
 
-    # Remove Unicode dash/hyphen variants between words
-    text = re.sub(
-        r"(\b\w+)\s*[\u2010-\u2015\u2212\-]+\s*(\w+\b)",
-        r"\1\2",
-        text,
-    )
+    # Explicitly replace all types of hyphens and dashes with a single whitespace (avoid concatenating words)
+    text = re.sub(r"[\u2014\u2013\u2010-\u2015\u2212\-]+", " ", text)
 
     _PREF = (
         r"re|pre|post|non|sub|co|anti|multi|micro|auto|semi|hyper|un|mis|dis|over|under"
@@ -739,6 +753,7 @@ def normalize_and_tokenize(text: str) -> List[Token]:
 
     Backward-compatible: returns List[spacy.tokens.Token].
     """
+    text = re.sub(r"[\u2014\u2013\-]+", " ", text)
     cleaned = normalize_text(normalize_text_advanced(text))
     doc = nlp_fast(cleaned)
     return [t for t in doc if t.is_alpha or t.is_digit]
@@ -775,8 +790,9 @@ class EvaluationSession:
         self.reference_text_raw = reference_text
         self.mode = mode
 
+        ref_text_clean = re.sub(r"[\u2014\u2013\-]+", " ", reference_text)
         clean_ref = normalize_text(
-            normalize_text_advanced(reference_text, is_reference=True)
+            normalize_text_advanced(ref_text_clean, is_reference=True)
         )
         self.ref_doc: Doc = nlp(clean_ref)
         self.ref_tokens: List[Token] = [
@@ -793,7 +809,7 @@ class EvaluationSession:
         self.is_arabic: bool = contains_arabic(reference_text)
         self.ref_display_words: List[str] = (
             _build_arabic_display_words(reference_text, self.ref_words)
-            if self.is_arabic else list(self.ref_words)
+            if self.is_arabic else _build_display_words(reference_text, self.ref_words)
         )
         # Pre-compute Double Metaphone keys: O(1) phonetic lookup per token at eval time
         self.ref_metaphones: List[str] = [

@@ -524,7 +524,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { X, RotateCcw } from "lucide-react";
+import { X, RotateCcw, Play, Pause, Volume2 } from "lucide-react";
 import { playTapSound } from "@/lib/soundFx";
 import { containsArabic } from "@/lib/arabicText";
 
@@ -572,7 +572,7 @@ function FeedbackBanner({ isDarkMode }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // SMART AI RESULT VIEW  (rendered when evaluationResult.is_smart === true)
 // ─────────────────────────────────────────────────────────────────────────────
-function SmartResultView({ evaluationResult, isDarkMode }) {
+function SmartResultView({ evaluationResult, isDarkMode, onRetry }) {
   const {
     overall_score = 0,
     grade_label = "—",
@@ -772,6 +772,20 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
         </p>
       </div>
 
+      {/* ── STICKY RETRY TAKE ACTION BUTTON (Thumb Zone) ── */}
+      {onRetry && (
+        <div className="sticky bottom-0 pt-2 pb-0.5 mt-2 bg-inherit backdrop-blur-md">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="w-full min-h-[48px] py-3 px-4 rounded-2xl bg-gradient-to-r from-[#E04D75] to-[#C83B61] text-white font-bold text-xs sm:text-sm tracking-wide shadow-md shadow-pink-500/20 active:scale-95 transition-transform flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span>محاولة جديدة • Retry Take</span>
+          </button>
+        </div>
+      )}
+
       {/* ── INLINE FEEDBACK ── */}
       <FeedbackBanner isDarkMode={isDarkMode} />
     </div>
@@ -781,8 +795,49 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // CLASSIC TOKEN DIFF VIEW  (With Word Override & Instant Score Update)
 // ─────────────────────────────────────────────────────────────────────────────
-function ClassicResultView({ evaluationResult, isDarkMode, realTimeText = "" }) {
+function ClassicResultView({
+  evaluationResult,
+  isDarkMode,
+  realTimeText = "",
+  onRetry,
+  audioUrl,
+}) {
   const [activeTooltipIndex, setActiveTooltipIndex] = useState(null);
+  // Audio playback state
+  const [inlineIsPlaying, setInlineIsPlaying] = useState(false);
+  const [inlineCurrentTime, setInlineCurrentTime] = useState(0);
+  const [inlineDuration, setInlineDuration] = useState(0);
+  const [inlinePlaybackSpeed, setInlinePlaybackSpeed] = useState(1);
+  const inlineAudioRef = useRef(null);
+
+  const formatTime = (seconds) => {
+    if (isNaN(seconds) || !isFinite(seconds)) return "00:00";
+    const mins = Math.floor(seconds / 60).toString().padStart(2, "0");
+    const secs = Math.floor(seconds % 60).toString().padStart(2, "0");
+    return `${mins}:${secs}`;
+  };
+
+  const handleToggleInlinePlay = () => {
+    playTapSound();
+    if (!inlineAudioRef.current) return;
+    if (inlineIsPlaying) {
+      inlineAudioRef.current.pause();
+      setInlineIsPlaying(false);
+    } else {
+      inlineAudioRef.current.play().then(() => setInlineIsPlaying(true)).catch(() => {});
+    }
+  };
+
+  const handleCycleInlineSpeed = () => {
+    playTapSound();
+    const speeds = [1, 1.25, 1.5, 2];
+    const nextIdx = (speeds.indexOf(inlinePlaybackSpeed) + 1) % speeds.length;
+    const next = speeds[nextIdx];
+    setInlinePlaybackSpeed(next);
+    if (inlineAudioRef.current) {
+      inlineAudioRef.current.playbackRate = next;
+    }
+  };
   // Initialize state immediately from evaluationResult prop so initial render is never empty
   const [analysisState, setAnalysisState] = useState(() => evaluationResult?.analysis || []);
   const [currentTranscript, setCurrentTranscript] = useState(() => evaluationResult?.transcribed_text || "");
@@ -852,9 +907,12 @@ function ClassicResultView({ evaluationResult, isDarkMode, realTimeText = "" }) 
 
   const cutoffIndex = reversedActiveIdx !== -1 ? analysisState.length - reversedActiveIdx : 0;
   // In Live mode, render all words so student sees full text; in Batch mode, render full analysis if cutoffIndex is 0
-  const wordsToRender = isLive
+  const rawWordsToRender = isLive
     ? analysisState
     : (cutoffIndex > 0 ? analysisState.slice(0, cutoffIndex) : analysisState);
+  const wordsToRender = (rawWordsToRender || []).filter(
+    (item) => item && item.word && !/^[\u2014\u2013\-\s]+$/.test(item.word)
+  );
   const totalWords = wordsToRender.length;
 
   const passedWordsCount = wordsToRender.filter(
@@ -1050,7 +1108,7 @@ function ClassicResultView({ evaluationResult, isDarkMode, realTimeText = "" }) 
                 className={`text-[11px] font-bold ${accuracyScore >= 85 ? "text-[#1B5E20] dark:text-[#A5D6A7]" : accuracyScore >= 60 ? "text-fuchsia-500" : "text-[#9F1239] dark:text-[#FDA4AF]"
                   }`}
               >
-                {accuracyScore >= 85 ? "Excellent" : accuracyScore >= 60 ? "Good" : "Review"}
+                {accuracyScore >= 85 ? "Excellent • ممتاز" : accuracyScore >= 60 ? "Good • جيد" : "Review • مراجعة"}
               </span>
             </div>
           </div>
@@ -1095,16 +1153,16 @@ function ClassicResultView({ evaluationResult, isDarkMode, realTimeText = "" }) 
           const isMissed = isSubstituted || isOmitted;
 
           let badgeStyles =
-            "min-h-[30px] px-2.5 py-1 rounded-lg font-medium transition-all duration-150 relative inline-flex items-center justify-center text-xs sm:text-sm cursor-pointer select-none ";
+            "min-h-[38px] sm:min-h-[32px] px-3 py-1.5 rounded-xl font-medium transition-all duration-150 relative inline-flex items-center justify-center text-xs sm:text-sm cursor-pointer select-none active:scale-95 touch-manipulation ";
 
           // Semantic Color Harmony:
           // Correct Words: bg-[#E8F5E9] text-[#1B5E20] border border-[#A5D6A7]
           // Incorrect / Misheard Words: bg-[#FFE4E8] text-[#9F1239] border border-[#FDA4AF]
-          // Omitted Words: bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]
+          // Omitted / Assisted Words: soft amber / golden badges
           if (isOverridden || isCorrect || isVariation) {
             badgeStyles += isDarkMode
-              ? "bg-[#1B5E20]/25 text-[#A5D6A7] border border-[#2E7D32]/60 hover:bg-[#1B5E20]/35 shadow-xs"
-              : "bg-[#E8F5E9] text-[#1B5E20] border border-[#A5D6A7] hover:bg-[#DCEDC8] shadow-xs";
+              ? "bg-[#1B5E20]/25 text-[#A5D6A7] border border-[#2E7D32]/60 hover:bg-[#1B5E20]/35 shadow-xs animate-in fade-in zoom-in-95"
+              : "bg-[#E8F5E9] text-[#1B5E20] border border-[#A5D6A7] hover:bg-[#DCEDC8] shadow-xs animate-in fade-in zoom-in-95";
           } else if (isSubstituted) {
             badgeStyles += isDarkMode
               ? "bg-[#9F1239]/25 text-[#FDA4AF] border border-[#BE123C]/60 hover:bg-[#9F1239]/35 shadow-xs"
@@ -1113,14 +1171,10 @@ function ClassicResultView({ evaluationResult, isDarkMode, realTimeText = "" }) 
             badgeStyles += isDarkMode
               ? "bg-[#92400E]/25 text-[#FDE68A] border border-[#B45309]/60 hover:bg-[#92400E]/35 line-through decoration-[#FDE68A]/60 shadow-xs"
               : "bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] hover:bg-[#FDE68A]/70 line-through decoration-[#B45309]/60 shadow-xs";
-          } else if (isHinted) {
+          } else if (isHinted || isRevealed) {
             badgeStyles += isDarkMode
-              ? "bg-amber-950/30 text-amber-300 border border-amber-600/50 shadow-xs animate-pulse"
-              : "bg-amber-50 text-amber-800 border border-amber-300 shadow-xs animate-pulse";
-          } else if (isRevealed) {
-            badgeStyles += isDarkMode
-              ? "bg-purple-950/30 text-purple-300 border border-purple-600/50 shadow-xs"
-              : "bg-purple-50 text-purple-800 border border-purple-300 shadow-xs";
+              ? "bg-amber-950/30 text-amber-300 border border-amber-600/50 shadow-xs animate-in fade-in zoom-in-95"
+              : "bg-amber-50 text-amber-800 border border-amber-300 shadow-xs animate-in fade-in zoom-in-95";
           } else if (isPending) {
             badgeStyles += isDarkMode
               ? "text-[#F3B2C0]/30 bg-[#2C1A2E]/20 border border-dashed border-[#E04D75]/25 font-mono tracking-widest min-w-[36px]"
@@ -1248,6 +1302,89 @@ function ClassicResultView({ evaluationResult, isDarkMode, realTimeText = "" }) 
         </p>
       </div>
 
+      {/* Inline Audio Playback Widget */}
+      {audioUrl && (
+        <div
+          className={`mt-2.5 p-2.5 sm:p-3 rounded-2xl border flex items-center justify-between gap-2.5 transition-all ${
+            isDarkMode ? "bg-[#1A0D14]/70 border-[#3D2640]/80" : "bg-[#FCE7EC] border-[#F3BDCB]"
+          }`}
+        >
+          <audio
+            ref={inlineAudioRef}
+            src={audioUrl}
+            preload="metadata"
+            playsInline
+            onTimeUpdate={() => setInlineCurrentTime(inlineAudioRef.current?.currentTime || 0)}
+            onEnded={() => setInlineIsPlaying(false)}
+            onLoadedMetadata={(e) => {
+              const d = e.target.duration;
+              if (d && isFinite(d)) setInlineDuration(d);
+            }}
+            className="hidden"
+          />
+
+          {/* Play / Pause button with 44px min touch target */}
+          <button
+            type="button"
+            onClick={handleToggleInlinePlay}
+            className="w-11 h-11 sm:w-10 sm:h-10 rounded-full flex items-center justify-center bg-[#E04D75] text-white active:scale-95 transition-transform shadow-xs shrink-0 cursor-pointer"
+            aria-label={inlineIsPlaying ? "Pause audio playback" : "Play audio playback"}
+          >
+            {inlineIsPlaying ? (
+              <Pause className="w-4 h-4 fill-current" />
+            ) : (
+              <Play className="w-4 h-4 fill-current ml-0.5" />
+            )}
+          </button>
+
+          {/* Waveform / Timeline Scrub Bar */}
+          <div className="flex-1 flex flex-col gap-1 min-w-0">
+            <input
+              type="range"
+              min={0}
+              max={inlineDuration || 1}
+              step={0.1}
+              value={inlineCurrentTime}
+              onChange={(e) => {
+                const val = parseFloat(e.target.value);
+                setInlineCurrentTime(val);
+                if (inlineAudioRef.current) inlineAudioRef.current.currentTime = val;
+              }}
+              className="w-full accent-[#E04D75] cursor-pointer h-1.5 bg-[#F3BDCB] dark:bg-[#3D2640] rounded-lg"
+            />
+            <div className="flex justify-between text-[10px] font-mono text-[#7A526A] dark:text-[#F3B2C0]/70">
+              <span>{formatTime(inlineCurrentTime)}</span>
+              <span>{formatTime(inlineDuration)}</span>
+            </div>
+          </div>
+
+          {/* Speed Toggle */}
+          <button
+            type="button"
+            onClick={handleCycleInlineSpeed}
+            className={`min-h-[40px] px-2.5 py-1 rounded-xl text-xs font-bold border active:scale-95 transition-transform shrink-0 cursor-pointer ${
+              isDarkMode ? "bg-[#2C1A2E] text-[#F3B2C0] border-[#E04D75]/30" : "bg-white text-[#E04D75] border-[#F3BDCB] shadow-xs"
+            }`}
+          >
+            {inlinePlaybackSpeed}x
+          </button>
+        </div>
+      )}
+
+      {/* ── STICKY RETRY TAKE ACTION BUTTON (Mobile Thumb Zone) ── */}
+      {onRetry && (
+        <div className="sticky bottom-0 pt-2 pb-0.5 mt-2 bg-inherit backdrop-blur-md z-10">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="w-full min-h-[48px] py-3 px-4 rounded-2xl bg-gradient-to-r from-[#E04D75] to-[#C83B61] text-white font-bold text-xs sm:text-sm tracking-wide shadow-md shadow-pink-500/20 active:scale-95 transition-transform flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span>محاولة جديدة • Retry Take</span>
+          </button>
+        </div>
+      )}
+
       {/* 4. Post-Recitation Feedback Banner */}
       <FeedbackBanner isDarkMode={isDarkMode} />
     </div>
@@ -1263,33 +1400,54 @@ export default function GradingCanvas({
   error,
   isDarkMode = false,
   realTimeText = "",
+  onCancel,
+  onRetry,
+  audioUrl,
 }) {
-  // Loading state
+  // Loading state (Screen 3: Audio Processing / Analysis State)
   if (isLoading) {
     return (
       <div
-        className={`w-full border rounded-2xl p-5 flex flex-col items-center justify-center min-h-[220px] backdrop-blur-xl transition-all ${isDarkMode ? "bg-[#2C1A2E]/50 border-[#3D2640]/80" : "bg-white/80 border-[#F3BDCB]/80 shadow-sm"
-          }`}
+        className={`w-full border rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center min-h-[260px] sm:min-h-[280px] backdrop-blur-2xl transition-all shadow-lg ${
+          isDarkMode ? "bg-[#1A0D14]/85 border-[#E04D75]/30 shadow-[#1A0D14]/60" : "bg-white/95 border-[#F3BDCB] shadow-pink-100/60"
+        }`}
       >
-        <div className="relative flex items-center justify-center mb-3">
-          <div
-            className={`w-10 h-10 rounded-full border-2 animate-spin ${isDarkMode ? "border-[#3D2640] border-t-pink-400" : "border-[#F3BDCB] border-t-pink-600"
-              }`}
-          />
-          <div className="absolute w-5 h-5 bg-pink-500/20 rounded-full blur-md animate-pulse" />
-        </div>
-        <p className={`text-xs font-semibold tracking-wider uppercase ${isDarkMode ? "text-[#7A526A]" : "text-[#7A526A]"}`}>
-          Analyzing Speech Alignment &amp; Phonetics...
-        </p>
+        {/* Minimalist Mobile Loader with Spinning Gradient Ring & Pulsating Acoustic Wave */}
+        <div className="relative flex items-center justify-center mb-5">
+          {/* Smooth Spinning Gradient Ring */}
+          <div className="w-16 h-16 rounded-full p-[2.5px] bg-gradient-to-tr from-[#E04D75] via-[#F3B2C0] to-transparent animate-spin">
+            <div className={`w-full h-full rounded-full ${isDarkMode ? "bg-[#1A0D14]" : "bg-white"}`} />
+          </div>
 
-        {realTimeText && (
-          <div className="w-full mt-4 pt-3 border-t border-dashed border-[#3D2640]/60 max-w-lg">
-            <span className="text-[9px] font-bold tracking-widest text-[#7A526A] uppercase block mb-1.5 text-center">
+          {/* Pulsating Acoustic Wave Indicator */}
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-full bg-[#E04D75]/15 flex items-center justify-center animate-pulse">
+              <svg className="w-4 h-4 text-[#E04D75]" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        {/* Crisp Bilingual Status Label */}
+        <div className="text-center mb-4 space-y-1">
+          <p className={`text-sm sm:text-base font-bold tracking-tight ${isDarkMode ? "text-[#FCE7EC]" : "text-[#2C1A2E]"}`} dir="rtl">
+            جاري تحليل الصوت ومخارج الحروف...
+          </p>
+          <p className={`text-xs font-medium tracking-wide uppercase ${isDarkMode ? "text-[#F3B2C0]/70" : "text-[#7A526A]"}`}>
+            Analyzing speech alignment &amp; phonetics...
+          </p>
+        </div>
+
+        {realTimeText && realTimeText.trim() && (
+          <div className="w-full mt-2 pt-3 border-t border-dashed border-[#F3BDCB]/50 dark:border-[#3D2640]/60 max-w-lg">
+            <span className="text-[9px] font-bold tracking-widest text-[#7A526A] uppercase block mb-1 text-center">
               Streaming Audio Transcripts
             </span>
             <p
-              className={`text-xs font-mono border rounded-xl p-2 px-2.5 leading-relaxed italic text-center ${isDarkMode ? "bg-[#1A0D14]/80 border-[#3D2640]/80 text-pink-400" : "bg-[#FCE7EC] border-[#F3BDCB]/60 text-pink-700"
-                }`}
+              className={`text-xs font-mono border rounded-xl p-2 px-2.5 leading-relaxed italic text-center ${
+                isDarkMode ? "bg-[#1A0D14]/80 border-[#3D2640]/80 text-pink-400" : "bg-[#FCE7EC] border-[#F3BDCB]/60 text-pink-700"
+              }`}
             >
               <span
                 dir={containsArabic(realTimeText) ? "rtl" : "ltr"}
@@ -1299,6 +1457,21 @@ export default function GradingCanvas({
               </span>
             </p>
           </div>
+        )}
+
+        {/* Clean, Low-Emphasis Cancel Button */}
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className={`mt-3 px-5 py-2 min-h-[44px] rounded-full text-xs font-semibold border transition-all active:scale-95 cursor-pointer ${
+              isDarkMode
+                ? "bg-[#2C1A2E]/60 border-[#E04D75]/25 text-[#F3B2C0]/80 hover:text-white hover:bg-[#E04D75]/15"
+                : "bg-white/80 border-[#F3BDCB] text-[#7A526A] hover:text-[#2C1A2E] hover:bg-[#FCE7EC] shadow-xs"
+            }`}
+          >
+            <span>إلغاء التحليل • Cancel</span>
+          </button>
         )}
       </div>
     );
@@ -1374,8 +1547,16 @@ export default function GradingCanvas({
 
   // Route to Smart or Classic view
   if (evaluationResult.is_smart) {
-    return <SmartResultView evaluationResult={evaluationResult} isDarkMode={isDarkMode} />;
+    return <SmartResultView evaluationResult={evaluationResult} isDarkMode={isDarkMode} onRetry={onRetry} />;
   }
 
-  return <ClassicResultView evaluationResult={evaluationResult} isDarkMode={isDarkMode} realTimeText={realTimeText} />;
+  return (
+    <ClassicResultView
+      evaluationResult={evaluationResult}
+      isDarkMode={isDarkMode}
+      realTimeText={realTimeText}
+      onRetry={onRetry}
+      audioUrl={audioUrl}
+    />
+  );
 }

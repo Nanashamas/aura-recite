@@ -361,32 +361,34 @@ async def fallback_transcribe_with_whisper(audio_bytes: bytes, reference_hint: s
                 temp_file.write(wav_bytes)
                 temp_path = temp_file.name
 
-            segments, _ = model.transcribe(
-                temp_path,
-                beam_size=1,
-                language=lang,
-                no_speech_threshold=0.75,
-                compression_ratio_threshold=2.4,
-                vad_filter=True,
-                vad_parameters=RECITATION_VAD_PARAMETERS,
-                initial_prompt=f"Reference keywords: {reference_hint[:200]}" if reference_hint else None
-            )
-            text = " ".join([seg.text for seg in segments]).strip()
-            if text:
-                return text
+            with open(temp_path, "rb") as audio_file:
+                segments, _ = model.transcribe(
+                    audio_file,
+                    beam_size=1,
+                    language=lang,
+                    no_speech_threshold=0.75,
+                    compression_ratio_threshold=2.4,
+                    vad_filter=True,
+                    vad_parameters=RECITATION_VAD_PARAMETERS,
+                    initial_prompt=f"Reference keywords: {reference_hint[:200]}" if reference_hint else None
+                )
+                text = " ".join([seg.text for seg in segments]).strip()
+                if text:
+                    return text
 
             # Safety fallback: if VAD was overly aggressive on very soft voice, run relaxed sensitivity pass
             logger.info("VAD returned empty transcript for recitation audio. Running relaxed sensitivity pass...")
-            segments_relaxed, _ = model.transcribe(
-                temp_path,
-                beam_size=1,
-                language=lang,
-                no_speech_threshold=0.85,
-                compression_ratio_threshold=2.4,
-                vad_filter=False,
-                initial_prompt=f"Reference keywords: {reference_hint[:200]}" if reference_hint else None
-            )
-            return " ".join([seg.text for seg in segments_relaxed]).strip()
+            with open(temp_path, "rb") as audio_file:
+                segments_relaxed, _ = model.transcribe(
+                    audio_file,
+                    beam_size=1,
+                    language=lang,
+                    no_speech_threshold=0.85,
+                    compression_ratio_threshold=2.4,
+                    vad_filter=False,
+                    initial_prompt=f"Reference keywords: {reference_hint[:200]}" if reference_hint else None
+                )
+                return " ".join([seg.text for seg in segments_relaxed]).strip()
         finally:
             if temp_path and os.path.exists(temp_path):
                 try:
@@ -426,14 +428,14 @@ async def transcribe_audio_with_gemini(
             "without dropping words as silence."
         )
 
-    # Gemini candidate models pool
-    candidate_models = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]
+    # Official Gemini candidate models pool (fastest & high-capacity)
+    candidate_models = ["gemini-2.0-flash", "gemini-1.5-flash"]
     last_error = None
 
     for model in candidate_models:
         try:
             def _call_api():
-                # Omit thinking_config to avoid 400 INVALID_ARGUMENT on flash-lite models
+                # Omit thinking_config to avoid 400 INVALID_ARGUMENT on flash models
                 return genai_client.models.generate_content(
                     model=model,
                     contents=[
@@ -445,9 +447,10 @@ async def transcribe_audio_with_gemini(
                     )
                 )
 
+            # 15s timeout allows proper audio upload and inference on mobile cellular connections
             response = await asyncio.wait_for(
                 asyncio.to_thread(_call_api),
-                timeout=3.5
+                timeout=15.0
             )
 
             if response and response.text:
@@ -455,18 +458,21 @@ async def transcribe_audio_with_gemini(
                 return response.text.strip()
 
         except asyncio.TimeoutError:
-            last_error = f"Model '{model}' timed out after 3.5s"
-            logger.warning(last_error)
+            last_error = f"Model '{model}' timed out after 15s"
+            logger.warning(f"{last_error}. Trying next candidate model or fallback...")
             continue
 
         except APIError as e:
             last_error = f"API Error on '{model}': {e.code} - {e.message}"
-            # If Gemini throws any 400, 429, 404, 503 or unreachable error, immediately catch and route to local Faster-Whisper fallback
             logger.warning(
                 f"Gemini API returned code {e.code} on '{model}' ({e.message}). "
                 "Immediately catching and routing directly to local Faster-Whisper fallback."
             )
-            return await fallback_transcribe_with_whisper(audio_bytes, reference_hint)
+            try:
+                return await fallback_transcribe_with_whisper(audio_bytes, reference_hint)
+            except Exception as whisper_err:
+                logger.error(f"Local Whisper fallback failed after APIError: {whisper_err}")
+                continue
 
         except Exception as e:
             err_str = str(e)
@@ -475,18 +481,19 @@ async def transcribe_audio_with_gemini(
                 f"Gemini transcription error on '{model}': {err_str}. "
                 "Immediately routing to local Faster-Whisper fallback."
             )
-            return await fallback_transcribe_with_whisper(audio_bytes, reference_hint)
+            try:
+                return await fallback_transcribe_with_whisper(audio_bytes, reference_hint)
+            except Exception as whisper_err:
+                logger.error(f"Local Whisper fallback failed after Exception: {whisper_err}")
+                continue
 
     # ── Emergency Fallback: If all Gemini candidate calls fail, route directly to local Whisper ────
-    logger.warning(f"Gemini transcription exhausted ({last_error}). Seamlessly falling back to local Whisper...")
+    logger.warning(f"All Gemini candidate models failed or timed out ({last_error}). Seamlessly falling back to local Whisper...")
     try:
         return await fallback_transcribe_with_whisper(audio_bytes, reference_hint)
     except Exception as whisper_err:
         logger.error(f"Local Whisper fallback failed: {whisper_err}")
-        raise HTTPException(
-            status_code=503,
-            detail=f"Transcription pipeline unavailable: {last_error or whisper_err}"
-        )
+        return ""
 
 @app.post(
     "/verify-recitation/",
@@ -514,13 +521,21 @@ async def verify_recitation_endpoint(
         audio_bytes = await file.read()
         mime_type = file.content_type or "audio/wav"
 
-        # ── Step 1: Transcribe audio via Gemini (~1.0s - 1.5s) ──────────────
+        # ── Step 1: Transcribe audio via Gemini (~1.0s - 1.5s) with seamless Whisper fallback ──────────────
         async with inference_semaphore:
-            raw_transcription = await transcribe_audio_with_gemini(
-                audio_bytes=audio_bytes,
-                mime_type=mime_type,
-                reference_hint=reference_text
-            )
+            try:
+                raw_transcription = await transcribe_audio_with_gemini(
+                    audio_bytes=audio_bytes,
+                    mime_type=mime_type,
+                    reference_hint=reference_text
+                )
+            except Exception as e:
+                logger.warning(f"Audio transcription call raised unhandled exception ({e}). Failing over to Whisper...")
+                try:
+                    raw_transcription = await fallback_transcribe_with_whisper(audio_bytes, reference_text)
+                except Exception as w_err:
+                    logger.error(f"Local Whisper failover failed: {w_err}")
+                    raw_transcription = ""
 
         # ── Step 1.5: Apply Learned User Corrections & Speech Aliases ──────
         cleaned_transcription = normalize_transcript_with_aliases(raw_transcription)
@@ -785,10 +800,14 @@ load_aliases()
 
 def normalize_transcript_with_aliases(raw_text: str) -> str:
     """Replaces known acoustic mishearings with their target representation."""
-    if not raw_text or not SPEECH_ALIASES:
-        return raw_text or ""
+    if not raw_text:
+        return ""
+    # Explicitly replace all types of hyphens and dashes with a single whitespace
+    cleaned = re.sub(r"[\u2014\u2013\-]+", " ", raw_text)
+    if not SPEECH_ALIASES:
+        return cleaned.strip()
 
-    normalized = f" {raw_text.lower()} "
+    normalized = f" {cleaned.lower()} "
 
     for target, variations in SPEECH_ALIASES.items():
         for variant in variations:

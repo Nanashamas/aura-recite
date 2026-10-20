@@ -43,6 +43,7 @@ export function normalizeArabic(text) {
   if (!text) return "";
   return String(text)
     .normalize("NFKC")
+    .replace(/[\u2014\u2013\-]/g, " ")
     .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
     .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF]/g, "")
     .replace(/\u0640/g, "")
@@ -72,8 +73,10 @@ export function normalizeWordForMatch(word) {
   }
   return w
     .toLowerCase()
+    .replace(/[\u2014\u2013\-]/g, " ")
     .replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, "")
-    .replace(/[^\p{L}\p{N}']/gu, "");
+    .replace(/[^\p{L}\p{N}']/gu, "")
+    .trim();
 }
 
 /**
@@ -81,10 +84,11 @@ export function normalizeWordForMatch(word) {
  */
 export function tokenizeForMatch(text) {
   if (!text) return [];
-  if (containsArabic(text)) {
-    return normalizeArabic(text).split(" ").filter(Boolean);
+  const cleaned = String(text).replace(/[\u2014\u2013\-]/g, " ");
+  if (containsArabic(cleaned)) {
+    return normalizeArabic(cleaned).split(" ").filter(Boolean);
   }
-  return text
+  return cleaned
     .split(/\s+/)
     .map(normalizeWordForMatch)
     .filter(Boolean);

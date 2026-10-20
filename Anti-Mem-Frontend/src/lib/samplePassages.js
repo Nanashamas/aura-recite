@@ -35,7 +35,11 @@ export function cleanWord(w) {
 export function parseSentenceTokens(sentenceText) {
   if (!sentenceText || !sentenceText.trim()) return [];
 
-  const rawChunks = sentenceText.trim().split(/\s+/).filter(Boolean);
+  const rawChunks = sentenceText
+    .replace(/[\u2014\u2013\-]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
   const tokens = [];
 
   for (let i = 0; i < rawChunks.length; i++) {
@@ -103,7 +107,7 @@ export function splitIntoSentences(text) {
     }
 
     // Ensure a sentence has at least 3 words or ends with clear punctuation before making it a standalone unit
-    const wordCount = buffer.split(/\s+/).filter(Boolean).length;
+    const wordCount = buffer.replace(/[\u2014\u2013\-]/g, " ").trim().split(/\s+/).filter(Boolean).length;
     if (wordCount >= 3 || /[.?!\u061F\u06D4]$/.test(buffer)) {
       sentences.push(buffer);
       buffer = "";
