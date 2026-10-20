@@ -270,7 +270,14 @@ export default function ProgressiveReciteMode({
 
     try {
       // 1. Audio Visualizer
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1,
+        },
+      });
       micStreamRef.current = stream;
 
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;

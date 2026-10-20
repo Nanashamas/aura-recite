@@ -545,8 +545,8 @@ function FeedbackBanner({ isDarkMode }) {
   return (
     <div
       className={`mt-2.5 p-2 px-3 rounded-xl border flex flex-col sm:flex-row items-center justify-between gap-2.5 transition-all ${isDarkMode
-          ? "bg-[#E04D75]/10 border-[#E04D75]/20 text-[#FCE7EC]"
-          : "bg-[#FCE7EC] border-[#F3BDCB] text-[#2C1A2E]"
+        ? "bg-[#E04D75]/10 border-[#E04D75]/20 text-[#FCE7EC]"
+        : "bg-[#FCE7EC] border-[#F3BDCB] text-[#2C1A2E]"
         }`}
     >
       <div className="text-center sm:text-left">
@@ -677,12 +677,12 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
               <div
                 key={idx}
                 className={`rounded-xl p-2 px-2.5 border transition-all flex items-start justify-between gap-2.5 ${concept.present
-                    ? isDarkMode
-                      ? "bg-[#1B5E20]/20 border-[#2E7D32]/40 text-[#A5D6A7]"
-                      : "bg-[#E8F5E9] border-[#A5D6A7] text-[#1B5E20]"
-                    : isDarkMode
-                      ? "bg-[#9F1239]/20 border-[#BE123C]/40 text-[#FDA4AF]"
-                      : "bg-[#FFE4E8] border-[#FDA4AF] text-[#9F1239]"
+                  ? isDarkMode
+                    ? "bg-[#1B5E20]/20 border-[#2E7D32]/40 text-[#A5D6A7]"
+                    : "bg-[#E8F5E9] border-[#A5D6A7] text-[#1B5E20]"
+                  : isDarkMode
+                    ? "bg-[#9F1239]/20 border-[#BE123C]/40 text-[#FDA4AF]"
+                    : "bg-[#FFE4E8] border-[#FDA4AF] text-[#9F1239]"
                   }`}
               >
                 <div className="flex items-start gap-2 min-w-0 flex-1">
@@ -719,8 +719,8 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
               <span
                 key={idx}
                 className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${isDarkMode
-                    ? "bg-[#92400E]/25 border-[#B45309]/50 text-[#FDE68A]"
-                    : "bg-[#FEF3C7] border-[#FDE68A] text-[#92400E]"
+                  ? "bg-[#92400E]/25 border-[#B45309]/50 text-[#FDE68A]"
+                  : "bg-[#FEF3C7] border-[#FDE68A] text-[#92400E]"
                   }`}
               >
                 {c}
@@ -741,8 +741,8 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
               <span
                 key={idx}
                 className={`text-[10px] px-2 py-0.5 rounded-full border ${isDarkMode
-                    ? "bg-fuchsia-950/20 border-fuchsia-800/40 text-fuchsia-300"
-                    : "bg-fuchsia-50 border-fuchsia-200 text-fuchsia-700"
+                  ? "bg-fuchsia-950/20 border-fuchsia-800/40 text-fuchsia-300"
+                  : "bg-fuchsia-50 border-fuchsia-200 text-fuchsia-700"
                   }`}
               >
                 {insight}
@@ -781,10 +781,11 @@ function SmartResultView({ evaluationResult, isDarkMode }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // CLASSIC TOKEN DIFF VIEW  (With Word Override & Instant Score Update)
 // ─────────────────────────────────────────────────────────────────────────────
-function ClassicResultView({ evaluationResult, isDarkMode }) {
+function ClassicResultView({ evaluationResult, isDarkMode, realTimeText = "" }) {
   const [activeTooltipIndex, setActiveTooltipIndex] = useState(null);
-  const [analysisState, setAnalysisState] = useState([]);
-  const [currentTranscript, setCurrentTranscript] = useState("");
+  // Initialize state immediately from evaluationResult prop so initial render is never empty
+  const [analysisState, setAnalysisState] = useState(() => evaluationResult?.analysis || []);
+  const [currentTranscript, setCurrentTranscript] = useState(() => evaluationResult?.transcribed_text || "");
   const [isBannerDismissed, setIsBannerDismissed] = useState(() => {
     if (typeof window !== "undefined") {
       try {
@@ -807,12 +808,15 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
     }
   };
 
-  // Synchronize internal state whenever evaluationResult changes
-  useEffect(() => {
+  // Sync state during render when evaluationResult prop changes
+  const [prevEvaluationResult, setPrevEvaluationResult] = useState(evaluationResult);
+  if (prevEvaluationResult !== evaluationResult) {
+    setPrevEvaluationResult(evaluationResult);
     setAnalysisState(evaluationResult?.analysis || []);
     setCurrentTranscript(evaluationResult?.transcribed_text || "");
     setActiveTooltipIndex(null);
-  }, [evaluationResult]);
+  }
+
 
   // Close tooltip on click outside
   useEffect(() => {
@@ -827,33 +831,47 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
 
   const { mode_used } = evaluationResult;
 
+  const activeTranscript = currentTranscript || realTimeText || evaluationResult?.transcribed_text || "";
+
   // Arabic detection drives right-to-left rendering of the diff chips + transcript
   const isArabicResult = containsArabic(analysisState.map((item) => item.word).join(" "));
-  const isArabicTranscript = containsArabic(currentTranscript);
+  const isArabicTranscript = containsArabic(activeTranscript);
+
+  const isLive = !!evaluationResult?.isLiveMatrix || analysisState.some((item) => item.status === "pending" || item.status === "hinted" || item.status === "revealed");
+  const isBlindActive = isLive && evaluationResult?.isLiveActive !== false;
 
   // Calculate cutoff for active recited tokens
   const reversedActiveIdx = [...analysisState].reverse().findIndex(
     (item) =>
       item.status === "correct" ||
-      item.status.includes("substituted") ||
-      item.status.includes("variation") ||
-      item.status.includes("family") ||
-      item.status.includes("contextual")
+      item.status?.includes("substituted") ||
+      item.status?.includes("variation") ||
+      item.status?.includes("family") ||
+      item.status?.includes("contextual")
   );
 
   const cutoffIndex = reversedActiveIdx !== -1 ? analysisState.length - reversedActiveIdx : 0;
-  const activeAnalysis = analysisState.slice(0, cutoffIndex);
-  const totalWords = activeAnalysis.length;
+  // In Live mode, render all words so student sees full text; in Batch mode, render full analysis if cutoffIndex is 0
+  const wordsToRender = isLive
+    ? analysisState
+    : (cutoffIndex > 0 ? analysisState.slice(0, cutoffIndex) : analysisState);
+  const totalWords = wordsToRender.length;
 
-  const passedWordsCount = activeAnalysis.filter(
+  const passedWordsCount = wordsToRender.filter(
     (item) =>
       item.status === "correct" ||
-      item.status.includes("variation") ||
-      item.status.includes("family") ||
-      item.status.includes("contextual")
+      item.status?.includes("variation") ||
+      item.status?.includes("family") ||
+      item.status?.includes("contextual")
   ).length;
 
-  const accuracyScore = totalWords > 0 ? Math.round((passedWordsCount / totalWords) * 100) : 0;
+  const accuracyScore = evaluationResult?.accuracy_score !== undefined
+    ? Math.round(evaluationResult.accuracy_score)
+    : evaluationResult?.overall_score !== undefined
+      ? Math.round(evaluationResult.overall_score)
+      : evaluationResult?.session_score !== undefined
+        ? Math.round(evaluationResult.session_score)
+        : (totalWords > 0 ? Math.round((passedWordsCount / totalWords) * 100) : 100);
 
   const radius = 24;
   const circumference = 2 * Math.PI * radius;
@@ -936,11 +954,10 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
       {!isBannerDismissed && (
         <div
           id="evaluation-helper-banner"
-          className={`mb-2 px-3 py-1.5 rounded-xl border flex items-center justify-between gap-2.5 text-xs leading-relaxed transition-all fade-slide-up shadow-xs ${
-            isDarkMode
+          className={`mb-2 px-3 py-1.5 rounded-xl border flex items-center justify-between gap-2.5 text-xs leading-relaxed transition-all fade-slide-up shadow-xs ${isDarkMode
               ? "bg-[#9F1239]/15 border-[#FDA4AF]/30 text-[#FDA4AF]"
               : "bg-[#FFF1F2] border-[#FDA4AF] text-[#9F1239]"
-          }`}
+            }`}
         >
           <div className="flex items-center gap-1.5">
             <span className="text-sm select-none leading-none">💡</span>
@@ -979,46 +996,65 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
           )}
         </div>
 
-        {/* Compact Radial Score Meter */}
-        <div
-          className={`flex items-center gap-2 rounded-xl pl-2 pr-2.5 py-1 border ${isDarkMode ? "bg-[#1A0D14]/60 border-[#3D2640]/80" : "bg-[#FCE7EC] border-[#F3BDCB]/60"
-            }`}
-        >
-          <div className="relative flex items-center justify-center w-9 h-9">
-            <svg className="w-full h-full transform -rotate-90" viewBox="0 0 60 60">
-              <circle
-                cx="30"
-                cy="30"
-                r={radius}
-                className={`fill-none ${isDarkMode ? "stroke-[#3D2640]" : "stroke-[#F3BDCB]"}`}
-                strokeWidth="4"
-              />
-              <circle
-                cx="30"
-                cy="30"
-                r={radius}
-                className="stroke-pink-400 fill-none transition-all duration-1000 ease-out"
-                strokeWidth="4"
-                strokeDasharray={circumference}
-                strokeDashoffset={strokeDashoffset}
-                strokeLinecap="round"
-              />
-            </svg>
-            <span className={`absolute text-[10px] font-mono font-bold ${isDarkMode ? "text-[#F9E0E7]" : "text-[#3D2640]"}`}>
-              {accuracyScore}%
+        {/* Compact Radial Score Meter - Hidden during blind recitation until Stop is clicked */}
+        {isBlindActive ? (
+          <div
+            className={`flex items-center gap-2 rounded-xl px-2.5 py-1.5 border transition-all ${isDarkMode
+              ? "bg-[#2C1A2E]/70 border-[#E04D75]/30 text-[#F3B2C0]"
+              : "bg-[#FCE7EC] border-[#F3BDCB] text-[#E04D75]"
+              }`}
+          >
+            <span className="w-2 h-2 rounded-full bg-[#E04D75] animate-ping" />
+            <span className="text-[10px] font-bold tracking-wide uppercase">
+              Blind Mode • Listening
             </span>
+            {evaluationResult?.revealed_count > 0 && (
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-purple-500/20 text-purple-400 border border-purple-500/30">
+                -{evaluationResult.revealed_count * 10}%
+              </span>
+            )}
           </div>
-          
-          <div className="flex flex-col">
-            <span className="text-[8px] font-bold text-[#E04D75]/70 block uppercase tracking-widest">Accuracy</span>
-            <span
-              className={`text-[11px] font-bold ${accuracyScore >= 85 ? "text-[#1B5E20] dark:text-[#A5D6A7]" : accuracyScore >= 60 ? "text-fuchsia-500" : "text-[#9F1239] dark:text-[#FDA4AF]"
-                }`}
-            >
-              {accuracyScore >= 85 ? "Excellent" : accuracyScore >= 60 ? "Good" : "Review"}
-            </span>
+        ) : (
+          <div
+            className={`flex items-center gap-2 rounded-xl pl-2 pr-2.5 py-1 border ${isDarkMode ? "bg-[#1A0D14]/60 border-[#3D2640]/80" : "bg-[#FCE7EC] border-[#F3BDCB]/60"
+              }`}
+          >
+            <div className="relative flex items-center justify-center w-9 h-9">
+              <svg className="w-full h-full transform -rotate-90" viewBox="0 0 60 60">
+                <circle
+                  cx="30"
+                  cy="30"
+                  r={radius}
+                  className={`fill-none ${isDarkMode ? "stroke-[#3D2640]" : "stroke-[#F3BDCB]"}`}
+                  strokeWidth="4"
+                />
+                <circle
+                  cx="30"
+                  cy="30"
+                  r={radius}
+                  className="stroke-pink-400 fill-none transition-all duration-1000 ease-out"
+                  strokeWidth="4"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={strokeDashoffset}
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span className={`absolute text-[10px] font-mono font-bold ${isDarkMode ? "text-[#F9E0E7]" : "text-[#3D2640]"}`}>
+                {accuracyScore}%
+              </span>
+            </div>
+
+            <div className="flex flex-col">
+              <span className="text-[8px] font-bold text-[#E04D75]/70 block uppercase tracking-widest">Accuracy</span>
+              <span
+                className={`text-[11px] font-bold ${accuracyScore >= 85 ? "text-[#1B5E20] dark:text-[#A5D6A7]" : accuracyScore >= 60 ? "text-fuchsia-500" : "text-[#9F1239] dark:text-[#FDA4AF]"
+                  }`}
+              >
+                {accuracyScore >= 85 ? "Excellent" : accuracyScore >= 60 ? "Good" : "Review"}
+              </span>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Semantic Legend Bar */}
@@ -1046,12 +1082,15 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
         style={isArabicResult ? { direction: "rtl", textAlign: "right" } : undefined}
         className="flex flex-wrap gap-1.5 text-sm sm:text-base leading-snug tracking-normal select-none min-h-[38px] items-start align-top p-0.5"
       >
-        {activeAnalysis.map((item, idx) => {
-          const isSubstituted = item.status.includes("substituted");
-          const isOmitted = item.status.includes("omitted");
+        {wordsToRender.map((item, idx) => {
+          const isSubstituted = item.status?.includes("substituted");
+          const isOmitted = item.status?.includes("omitted");
           const isVariation =
-            item.status.includes("variation") || item.status.includes("family") || item.status.includes("contextual");
+            item.status?.includes("variation") || item.status?.includes("family") || item.status?.includes("contextual");
           const isCorrect = item.status === "correct";
+          const isPending = item.status === "pending";
+          const isHinted = item.status === "hinted";
+          const isRevealed = item.status === "revealed";
           const isOverridden = !!item.overridden;
           const isMissed = isSubstituted || isOmitted;
 
@@ -1074,24 +1113,43 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
             badgeStyles += isDarkMode
               ? "bg-[#92400E]/25 text-[#FDE68A] border border-[#B45309]/60 hover:bg-[#92400E]/35 line-through decoration-[#FDE68A]/60 shadow-xs"
               : "bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] hover:bg-[#FDE68A]/70 line-through decoration-[#B45309]/60 shadow-xs";
+          } else if (isHinted) {
+            badgeStyles += isDarkMode
+              ? "bg-amber-950/30 text-amber-300 border border-amber-600/50 shadow-xs animate-pulse"
+              : "bg-amber-50 text-amber-800 border border-amber-300 shadow-xs animate-pulse";
+          } else if (isRevealed) {
+            badgeStyles += isDarkMode
+              ? "bg-purple-950/30 text-purple-300 border border-purple-600/50 shadow-xs"
+              : "bg-purple-50 text-purple-800 border border-purple-300 shadow-xs";
+          } else if (isPending) {
+            badgeStyles += isDarkMode
+              ? "text-[#F3B2C0]/30 bg-[#2C1A2E]/20 border border-dashed border-[#E04D75]/25 font-mono tracking-widest min-w-[36px]"
+              : "text-[#7A526A]/40 bg-white/40 border border-dashed border-[#F3BDCB] font-mono tracking-widest min-w-[36px]";
           } else {
             badgeStyles += isDarkMode ? "text-[#7A526A] bg-[#3D2640]/40 border border-transparent" : "text-[#7A526A] bg-[#F9E0E7] border border-[#F3BDCB]";
           }
 
+          const isBlindHidden = isBlindActive && isPending;
+
           return (
             <div
               key={idx}
-              className={`${badgeStyles} hover:scale-[1.03] active:scale-95`}
+              className={`${badgeStyles} ${isBlindHidden ? "cursor-default select-none" : "hover:scale-[1.03] active:scale-95"}`}
               title={
-                isSubstituted && !isOverridden
-                  ? `Misheard: "${item.spoken || item.spoken_word || item.hypothesis || "..."}" • Tap to mark correct`
-                  : isOmitted && !isOverridden
-                  ? "Omitted in recitation • Tap to mark correct"
-                  : isOverridden
-                  ? "Marked as correct by user"
-                  : "Correct pronunciation match"
+                isBlindHidden
+                  ? "Blind Recitation: Recite this word to reveal it"
+                  : isRevealed
+                    ? "Revealed word (assisted with -10% score penalty)"
+                    : isSubstituted && !isOverridden
+                      ? `Misheard: "${item.spoken || item.spoken_word || item.hypothesis || "..."}" • Tap to mark correct`
+                      : isOmitted && !isOverridden
+                        ? "Omitted in recitation • Tap to mark correct"
+                        : isOverridden
+                          ? "Marked as correct by user"
+                          : "Correct pronunciation match"
               }
               onClick={(e) => {
+                if (isBlindHidden) return;
                 if ((isSubstituted || isOmitted) && !isOverridden) {
                   // Direct tap to override and mark it correct
                   handleOverrideWord(idx, item.word, item.spoken || item.spoken_word || item.hypothesis || "");
@@ -1100,15 +1158,15 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
                 }
               }}
             >
-              <span>{item.word}</span>
+              <span>{isBlindHidden ? "___" : item.word}</span>
               {isOverridden && <span className="ml-1 text-[11px] text-[#1B5E20] dark:text-[#A5D6A7] font-black">✓</span>}
+              {isRevealed && <span className="ml-1 text-[10px] font-bold text-purple-400 select-none">👁️</span>}
 
               {/* Action Popover */}
               {activeTooltipIndex === idx && (
                 <div
-                  className={`absolute z-30 bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-3 rounded-2xl text-xs font-normal shadow-2xl backdrop-blur-xl transition-all border animate-in fade-in zoom-in-95 pointer-events-auto ${
-                    isDarkMode ? "bg-[#1A0D14]/95 border-[#3D2640] text-[#F3BDCB]" : "bg-[#2C1A2E] text-[#F9E0E7] border-[#5A3E5C]"
-                  }`}
+                  className={`absolute z-30 bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-3 rounded-2xl text-xs font-normal shadow-2xl backdrop-blur-xl transition-all border animate-in fade-in zoom-in-95 pointer-events-auto ${isDarkMode ? "bg-[#1A0D14]/95 border-[#3D2640] text-[#F3BDCB]" : "bg-[#2C1A2E] text-[#F9E0E7] border-[#5A3E5C]"
+                    }`}
                   onClick={(e) => e.stopPropagation()}
                   dir="ltr"
                 >
@@ -1160,9 +1218,8 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
                   )}
 
                   <div
-                    className={`absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent ${
-                      isDarkMode ? "border-t-[#1A0D14]" : "border-t-[#2C1A2E]"
-                    }`}
+                    className={`absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent ${isDarkMode ? "border-t-[#1A0D14]" : "border-t-[#2C1A2E]"
+                      }`}
                   />
                 </div>
               )}
@@ -1186,7 +1243,7 @@ function ClassicResultView({ evaluationResult, isDarkMode }) {
             dir={isArabicTranscript ? "rtl" : "ltr"}
             className={`block ${isArabicTranscript ? "font-sans not-italic text-sm text-right" : ""}`}
           >
-            {`"${currentTranscript || "No active speech input"}"`}
+            {`"${activeTranscript || (isLive ? "Listening for recitation... Speak clearly into your microphone" : "No active speech input")}"`}
           </span>
         </p>
       </div>
@@ -1320,5 +1377,5 @@ export default function GradingCanvas({
     return <SmartResultView evaluationResult={evaluationResult} isDarkMode={isDarkMode} />;
   }
 
-  return <ClassicResultView evaluationResult={evaluationResult} isDarkMode={isDarkMode} />;
+  return <ClassicResultView evaluationResult={evaluationResult} isDarkMode={isDarkMode} realTimeText={realTimeText} />;
 }

@@ -40,7 +40,9 @@ export default function CameraCaptureModal({
       videoRef.current.onloadedmetadata = null;
       videoRef.current.srcObject = null;
     }
-    setIsStreaming(false);
+    queueMicrotask(() => {
+      setIsStreaming(false);
+    });
   }, []);
 
   // ── Safely attach stream to <video> and wait for metadata ──────────────────
@@ -118,14 +120,25 @@ export default function CameraCaptureModal({
     [stopStream, bindStreamToVideo]
   );
 
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setCapturedPhotoUrl(null);
+    }
+  }
+
   // ── Lifecycle management (opens, closes, facing mode changes) ───────────────
   useEffect(() => {
     let isActive = true;
 
     if (isOpen) {
-      setCapturedPhotoUrl(null);
       if (isActive) {
-        startStream(facingMode);
+        queueMicrotask(() => {
+          if (isActive) {
+            startStream(facingMode);
+          }
+        });
       }
     } else {
       stopStream();

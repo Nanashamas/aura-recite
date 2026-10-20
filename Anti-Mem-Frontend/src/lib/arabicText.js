@@ -89,3 +89,82 @@ export function tokenizeForMatch(text) {
     .map(normalizeWordForMatch)
     .filter(Boolean);
 }
+
+/**
+ * Computes real-time word alignment for Live Recitation mode.
+ * Matches spoken tokens sequentially against display reference words,
+ * applying Arabic normalization (harakat removal, hamza normalization,
+ * definite article al- equivalence), with safe exception handling.
+ */
+export function computeLiveWordStatus(rawRefWords = [], spokenText = "", existingStatuses = []) {
+  try {
+    if (!rawRefWords || rawRefWords.length === 0) return [];
+    const spokenTokens = tokenizeForMatch(spokenText);
+    let spokenIdx = 0;
+
+    return rawRefWords.map((displayWord, refIdx) => {
+      // Preserve words that were revealed or hinted via assistant buttons or overridden by user
+      const prevItem = existingStatuses && existingStatuses[refIdx];
+      if (prevItem?.status === "revealed" || prevItem?.status === "hinted" || prevItem?.overridden) {
+        return prevItem;
+      }
+
+      const normRef = normalizeWordForMatch(displayWord);
+
+      // If there are spoken tokens available to match against
+      if (spokenIdx < spokenTokens.length) {
+        const normSpoken = spokenTokens[spokenIdx];
+
+        // Match check: exact normalized match or Arabic definite article (ال) tolerance
+        const isDirectMatch =
+          normRef === normSpoken ||
+          (normRef.startsWith("ال") && normRef.slice(2) === normSpoken) ||
+          (normSpoken.startsWith("ال") && normSpoken.slice(2) === normRef);
+
+        if (isDirectMatch) {
+          spokenIdx++;
+          return {
+            word: displayWord,
+            status: "correct",
+            spoken: normSpoken,
+          };
+        }
+
+        // Lookahead 1 spoken token to tolerate brief filler sounds or stutter
+        const nextSpoken = spokenTokens[spokenIdx + 1];
+        const isNextMatch =
+          nextSpoken &&
+          (normRef === nextSpoken ||
+            (normRef.startsWith("ال") && normRef.slice(2) === nextSpoken) ||
+            (nextSpoken.startsWith("ال") && nextSpoken.slice(2) === normRef));
+
+        if (isNextMatch) {
+          spokenIdx += 2;
+          return {
+            word: displayWord,
+            status: "correct",
+            spoken: nextSpoken,
+          };
+        }
+
+        // Word pronounced differently (substituted)
+        spokenIdx++;
+        return {
+          word: displayWord,
+          status: "substituted",
+          spoken: normSpoken,
+        };
+      }
+
+      // Remaining words awaiting recitation
+      return {
+        word: displayWord,
+        status: "pending",
+      };
+    });
+  } catch (err) {
+    console.error("[ArabicText] Error in computeLiveWordStatus:", err);
+    // Safe fallback to prevent breaking the render loop
+    return (rawRefWords || []).map((w, idx) => existingStatuses?.[idx] || { word: w, status: "pending" });
+  }
+}

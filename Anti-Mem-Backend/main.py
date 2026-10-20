@@ -79,11 +79,20 @@ ALLOWED_ORIGINS = [
     for origin in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
     if origin.strip()
 ]
-WHISPER_MODEL_SIZE = os.getenv("WHISPER_MODEL_SIZE", "base.en")
+WHISPER_MODEL_SIZE = os.getenv("WHISPER_MODEL_SIZE", "base")
 WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "cpu")
 WHISPER_COMPUTE_TYPE = os.getenv("WHISPER_COMPUTE_TYPE", "int8")
 MAX_AUDIO_BYTES_PER_CHUNK = 5 * 1024 * 1024  # 5MB Payload Limit
 MAX_CONCURRENT_INFERENCES = int(os.getenv("MAX_CONCURRENT_INFERENCES", "4"))
+
+# Calibrated Voice Activity Detection parameters:
+# Balanced to filter ambient room noise and background chatter without dropping soft recitations or brief pauses
+RECITATION_VAD_PARAMETERS = dict(
+    threshold=0.35,              # Well-balanced voice activity threshold: captures soft/moderate speech, filters ambient hum
+    min_speech_duration_ms=100,  # Retains short recitation words and brief phrases
+    min_silence_duration_ms=1500,# Allows natural 1.5s thinking pauses during recitation without cutting off
+    speech_pad_ms=350,           # Generous 350ms padding preserves word boundaries and Arabic consonants
+)
 
 # Global AI Model Holder & Concurrency Semaphore
 whisper_model: Optional[WhisperModel] = None
@@ -214,134 +223,270 @@ def transcribe_audio_buffer_sync(audio_bytes: bytes, language: str = "en") -> st
     audio_buffer = io.BytesIO(audio_bytes)
     segments, _ = whisper_model.transcribe(
         audio_buffer,
-        compression_ratio_threshold=2.4,  # Filters out hallucination loops
-        no_speech_threshold=0.6,           # Drops segments where speech confidence is low
+        compression_ratio_threshold=2.4,   # Filters out hallucination loops
+        no_speech_threshold=0.75,          # Balanced speech threshold: prevents dropping soft or paused voice
         beam_size=1,
         best_of=1,
         language=language,
-        vad_filter=True,
-        vad_parameters=dict(min_silence_duration_ms=1000, speech_pad_ms=100),
+        vad_filter=True,                   # Retains active voice filter against ambient room noise
+        vad_parameters=RECITATION_VAD_PARAMETERS,
         condition_on_previous_text=False
     )
-    return " ".join([segment.text for segment in segments])
+    return " ".join([segment.text for segment in segments]).strip()
 
 logger = logging.getLogger(__name__)
 
 # Initialize client (uses GEMINI_API_KEY environment variable)
 genai_client = genai.Client()
+
+try:
+    import av
+except ImportError:
+    av = None
+
+
+def convert_audio_to_wav(audio_bytes: bytes) -> Optional[bytes]:
+    """Converts arbitrary audio bytes (WebM, Opus, MP3, etc.) to 16kHz mono WAV using PyAV."""
+    if not av:
+        return None
+    try:
+        inp = io.BytesIO(audio_bytes)
+        out = io.BytesIO()
+        with av.open(inp) as in_c:
+            if not in_c.streams.audio:
+                return None
+            in_s = in_c.streams.audio[0]
+            with av.open(out, "w", format="wav") as out_c:
+                out_s = out_c.add_stream("pcm_s16le", rate=16000, layout="mono")
+                for frame in in_c.decode(in_s):
+                    for packet in out_s.encode(frame):
+                        out_c.mux(packet)
+                for packet in out_s.encode():
+                    out_c.mux(packet)
+        val = out.getvalue()
+        return val if len(val) > 44 else None
+    except Exception as e:
+        logger.debug(f"PyAV audio conversion note: {e}")
+        return None
+
+
+def format_audio_mime_type(audio_bytes: bytes, raw_mime: Optional[str] = None) -> Tuple[bytes, str]:
+    """
+    Ensures the audio MIME type is explicitly and cleanly formatted for Google GenAI / Gemini.
+    Detects container signatures from header magic bytes or formats as 'audio/webm;codecs=opus',
+    'audio/wav', or 'audio/mp3'.
+    """
+    cleaned_mime = (raw_mime or "").strip().lower()
+
+    # 1. Magic bytes header inspection
+    if audio_bytes.startswith(b"\x1a\x45\xdf\xa3"):
+        # EBML / WebM (typical browser MediaRecorder output)
+        if "codecs" in cleaned_mime:
+            return audio_bytes, "audio/webm;codecs=opus"
+        return audio_bytes, "audio/webm"
+    elif audio_bytes.startswith(b"RIFF") and len(audio_bytes) > 12 and audio_bytes[8:12] == b"WAVE":
+        return audio_bytes, "audio/wav"
+    elif audio_bytes.startswith(b"ID3") or (len(audio_bytes) > 2 and audio_bytes[0:2] in [b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"]):
+        return audio_bytes, "audio/mp3"
+    elif audio_bytes.startswith(b"OggS"):
+        return audio_bytes, "audio/ogg"
+    elif audio_bytes.startswith(b"fLaC"):
+        return audio_bytes, "audio/flac"
+
+    # 2. Inspect raw mime string
+    if "webm" in cleaned_mime:
+        if "codecs" in cleaned_mime:
+            return audio_bytes, "audio/webm;codecs=opus"
+        return audio_bytes, "audio/webm"
+    elif "wav" in cleaned_mime or "wave" in cleaned_mime:
+        return audio_bytes, "audio/wav"
+    elif "mp3" in cleaned_mime or "mpeg" in cleaned_mime:
+        return audio_bytes, "audio/mp3"
+    elif "ogg" in cleaned_mime:
+        return audio_bytes, "audio/ogg"
+    elif "m4a" in cleaned_mime or "mp4" in cleaned_mime or "aac" in cleaned_mime:
+        return audio_bytes, "audio/mp4"
+
+    # Fallback to WAV format
+    return audio_bytes, "audio/wav"
+
+
+def get_or_init_whisper() -> WhisperModel:
+    """Lazily initializes the local Faster-Whisper model on-demand if not already loaded."""
+    global whisper_model
+    if whisper_model is None:
+        logger.info(f"Loading local Faster-Whisper Model ('{WHISPER_MODEL_SIZE}') on device '{WHISPER_DEVICE}'...")
+        whisper_model = WhisperModel(
+            WHISPER_MODEL_SIZE,
+            device=WHISPER_DEVICE,
+            compute_type=WHISPER_COMPUTE_TYPE,
+        )
+    return whisper_model
+
+
+async def fallback_transcribe_with_whisper(audio_bytes: bytes, reference_hint: str = "") -> str:
+    """
+    Robust local Faster-Whisper failover.
+    Executes in a separate thread so evaluation pipeline never halts or crashes when cloud APIs fail.
+    """
+    logger.warning("Routing audio directly to local Faster-Whisper fallback engine...")
+    model = get_or_init_whisper()
+    lang = "ar" if contains_arabic(reference_hint) else "en"
+
+    def _run_whisper() -> str:
+        # First attempt: transcribe directly from memory buffer with calibrated VAD
+        try:
+            buf = io.BytesIO(audio_bytes)
+            segments, _ = model.transcribe(
+                buf,
+                beam_size=1,
+                language=lang,
+                no_speech_threshold=0.75,
+                compression_ratio_threshold=2.4,
+                vad_filter=True,
+                vad_parameters=RECITATION_VAD_PARAMETERS,
+                initial_prompt=f"Reference keywords: {reference_hint[:200]}" if reference_hint else None
+            )
+            text = " ".join([seg.text for seg in segments]).strip()
+            if text:
+                return text
+        except Exception as buf_err:
+            logger.debug(f"Direct buffer Whisper transcribe note: {buf_err}")
+
+        # Second attempt: convert or write to temporary WAV file
+        temp_path = None
+        try:
+            wav_bytes = convert_audio_to_wav(audio_bytes) or audio_bytes
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as temp_file:
+                temp_file.write(wav_bytes)
+                temp_path = temp_file.name
+
+            segments, _ = model.transcribe(
+                temp_path,
+                beam_size=1,
+                language=lang,
+                no_speech_threshold=0.75,
+                compression_ratio_threshold=2.4,
+                vad_filter=True,
+                vad_parameters=RECITATION_VAD_PARAMETERS,
+                initial_prompt=f"Reference keywords: {reference_hint[:200]}" if reference_hint else None
+            )
+            text = " ".join([seg.text for seg in segments]).strip()
+            if text:
+                return text
+
+            # Safety fallback: if VAD was overly aggressive on very soft voice, run relaxed sensitivity pass
+            logger.info("VAD returned empty transcript for recitation audio. Running relaxed sensitivity pass...")
+            segments_relaxed, _ = model.transcribe(
+                temp_path,
+                beam_size=1,
+                language=lang,
+                no_speech_threshold=0.85,
+                compression_ratio_threshold=2.4,
+                vad_filter=False,
+                initial_prompt=f"Reference keywords: {reference_hint[:200]}" if reference_hint else None
+            )
+            return " ".join([seg.text for seg in segments_relaxed]).strip()
+        finally:
+            if temp_path and os.path.exists(temp_path):
+                try:
+                    os.remove(temp_path)
+                except Exception:
+                    pass
+
+    return await asyncio.to_thread(_run_whisper)
+
+
 async def transcribe_audio_with_gemini(
     audio_bytes: bytes, 
     mime_type: str = "audio/wav", 
     reference_hint: str = ""
 ) -> str:
     """
-    Production-grade audio transcription using the Gemini 3.5 family.
-    Includes automated retries with exponential backoff on 503 demand spikes,
-    disables thinking overhead for pure verbatim transcription, and pools 3.5 models.
+    Production-grade audio transcription using Google GenAI / Gemini with automated
+    instant fallback to local Faster-Whisper on any 400 or 429 error.
     """
+    # 1. Format the audio MIME type explicitly
+    final_audio_bytes, formatted_mime_type = format_audio_mime_type(audio_bytes, mime_type)
+
     prompt = (
-        "Transcribe the following audio recording verbatim. "
+        "Transcribe the primary speaker's recitation verbatim. "
+        "Focus on the main foreground speaker reciting the passage, "
+        "and filter out ambient room noise, air conditioning hum, distant background chatter, or secondary voices. "
+        "Reliably capture the user's voice even if spoken at a soft or moderate volume, "
+        "if they pause briefly between words to recall text, or if they speak short phrases. "
         "Do NOT autocorrect, smooth out stutters, or fill in missing words from context. "
-        "Output ONLY the exact spoken words without notes or intros."
+        "Output ONLY the exact spoken words of the primary speaker without any intros, notes, or explanations."
     )
     
     if contains_arabic(reference_hint):
         prompt += (
-            " The speech is in Arabic. Write the transcript in Arabic script only "
-            "(no transliteration, no translation)."
+            " The recitation is in Arabic. Write the transcript in Arabic script only "
+            "(no transliteration, no translation). Accurately transcribe soft Arabic recitation and short verses "
+            "without dropping words as silence."
         )
 
-    if not mime_type or mime_type == "application/octet-stream":
-        mime_type = "audio/wav"
-
-    # Gemini 3.5 models pool
-    candidate_models = ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
+    # Gemini candidate models pool
+    candidate_models = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]
     last_error = None
 
     for model in candidate_models:
-        # Retry up to 3 times per model on transient 503 spikes
-        for attempt in range(1, 4):
-            try:
-                def _call_api():
-                    return genai_client.models.generate_content(
-                        model=model,
-                        contents=[
-                            prompt,
-                            types.Part.from_bytes(data=audio_bytes, mime_type=mime_type),
-                        ],
-                        config=types.GenerateContentConfig(
-                            temperature=0.0,
-                            # Disable thinking/reasoning to maximize transcription speed and minimize server compute load
-                            thinking_config=types.ThinkingConfig(thinking_budget=0)
-                        )
+        try:
+            def _call_api():
+                # Omit thinking_config to avoid 400 INVALID_ARGUMENT on flash-lite models
+                return genai_client.models.generate_content(
+                    model=model,
+                    contents=[
+                        prompt,
+                        types.Part.from_bytes(data=final_audio_bytes, mime_type=formatted_mime_type),
+                    ],
+                    config=types.GenerateContentConfig(
+                        temperature=0.0
                     )
-
-                response = await asyncio.wait_for(
-                    asyncio.to_thread(_call_api),
-                    timeout=12.0  # Allow enough time for audio transfer + inference
                 )
 
-                if response and response.text:
-                    logger.info(f"Successfully transcribed audio using '{model}' on attempt {attempt}")
-                    return response.text.strip()
+            response = await asyncio.wait_for(
+                asyncio.to_thread(_call_api),
+                timeout=3.5
+            )
 
-            except asyncio.TimeoutError:
-                last_error = f"Model '{model}' timed out after 12s on attempt {attempt}"
-                logger.warning(last_error)
-                if attempt < 3:
-                    await asyncio.sleep(1.0 * attempt)
-                    continue
-                break
+            if response and response.text:
+                logger.info(f"Successfully transcribed audio using '{model}'")
+                return response.text.strip()
 
-            except APIError as e:
-                last_error = f"API Error on '{model}': {e.code} - {e.message}"
-                # If Google returns 503 (high demand) or 429, back off and retry before failing over
-                if e.code in [503, 429]:
-                    logger.warning(f"Model '{model}' hit temporary load (code {e.code}) on attempt {attempt}. Retrying in {1.5 * attempt}s...")
-                    if attempt < 3:
-                        await asyncio.sleep(1.5 * attempt)
-                        continue
-                # If another API error occurs, exit retry loop and test next candidate model
-                logger.warning(f"Model '{model}' failed permanently with code {e.code}: {e.message}")
-                break
+        except asyncio.TimeoutError:
+            last_error = f"Model '{model}' timed out after 3.5s"
+            logger.warning(last_error)
+            continue
 
-            except Exception as e:
-                last_error = f"Unexpected error on '{model}': {str(e)}"
-                logger.error(last_error)
-                break
+        except APIError as e:
+            last_error = f"API Error on '{model}': {e.code} - {e.message}"
+            # If Gemini throws any 400, 429, 404, 503 or unreachable error, immediately catch and route to local Faster-Whisper fallback
+            logger.warning(
+                f"Gemini API returned code {e.code} on '{model}' ({e.message}). "
+                "Immediately catching and routing directly to local Faster-Whisper fallback."
+            )
+            return await fallback_transcribe_with_whisper(audio_bytes, reference_hint)
 
-    # ── Emergency Fallback: Local Whisper Model (if running) ───────────────────
-    if globals().get('whisper_model'):
-        logger.warning("Gemini 3.5 endpoints temporarily busy. Failing over to local Whisper...")
-        try:
-            with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as temp_file:
-                temp_file.write(audio_bytes)
-                temp_path = temp_file.name
+        except Exception as e:
+            err_str = str(e)
+            last_error = f"Unexpected error on '{model}': {err_str}"
+            logger.warning(
+                f"Gemini transcription error on '{model}': {err_str}. "
+                "Immediately routing to local Faster-Whisper fallback."
+            )
+            return await fallback_transcribe_with_whisper(audio_bytes, reference_hint)
 
-            try:
-                def _run_whisper():
-                    segments, _ = whisper_model.transcribe(
-                        temp_path,
-                        beam_size=1,
-                        language="ar" if contains_arabic(reference_hint) else "en",
-                        vad_filter=True,
-                        initial_prompt=f"Reference keywords: {reference_hint[:200]}" if reference_hint else None
-                    )
-                    return " ".join([segment.text for segment in segments])
-
-                local_transcript = await asyncio.to_thread(_run_whisper)
-                logger.info("Local Whisper failover transcription succeeded.")
-                return local_transcript.strip()
-            finally:
-                if os.path.exists(temp_path):
-                    os.remove(temp_path)
-        except Exception as whisper_err:
-            logger.error(f"Local Whisper failover failed: {whisper_err}")
-
-    raise HTTPException(
-        status_code=503,
-        detail=f"Transcription pipeline unavailable: {last_error}"
-    )
+    # ── Emergency Fallback: If all Gemini candidate calls fail, route directly to local Whisper ────
+    logger.warning(f"Gemini transcription exhausted ({last_error}). Seamlessly falling back to local Whisper...")
+    try:
+        return await fallback_transcribe_with_whisper(audio_bytes, reference_hint)
+    except Exception as whisper_err:
+        logger.error(f"Local Whisper fallback failed: {whisper_err}")
+        raise HTTPException(
+            status_code=503,
+            detail=f"Transcription pipeline unavailable: {last_error or whisper_err}"
+        )
 
 @app.post(
     "/verify-recitation/",
@@ -406,39 +551,35 @@ async def verify_recitation_endpoint(
                 transcript=cleaned_transcription,
                 max_concepts=12,
             )
-        except ValueError as exc:
-            logger.error("Configuration error in semantic evaluator: %s", exc)
-            raise HTTPException(status_code=500, detail=str(exc))
-        except RuntimeError as exc:
-            detail = str(exc)
-            logger.error("Smart mode evaluation failed: %s", detail)
-            if "Cannot connect" in detail:
-                raise HTTPException(
-                    status_code=503,
-                    detail=(
-                        f"Evaluator provider '{evaluator.provider_name}' is unreachable. "
-                        "Please verify your API key or local service."
-                    ),
-                )
-            raise HTTPException(status_code=500, detail=detail)
-
-        return {
-            "mode_used": "smart",
-            "transcribed_text": cleaned_transcription,
-            "analysis": evaluation_results,
-            "is_smart": True,
-            "overall_score": smart_result.overall_score,
-            "grade_label": smart_result.grade_label,
-            "feedback_summary": smart_result.feedback_summary,
-            "concepts_evaluated": [
-                c.model_dump() for c in smart_result.concepts_evaluated
-            ],
-            "missing_concepts": smart_result.missing_concepts,
-            "unexpected_insights": smart_result.unexpected_insights,
-            "eval_latency_ms": smart_result.eval_latency_ms,
-            "model_used": smart_result.model_used,
-            "provider_used": smart_result.provider_used,
-        }
+            return {
+                "mode_used": "smart",
+                "transcribed_text": cleaned_transcription,
+                "analysis": evaluation_results,
+                "is_smart": True,
+                "overall_score": smart_result.overall_score,
+                "grade_label": smart_result.grade_label,
+                "feedback_summary": smart_result.feedback_summary,
+                "concepts_evaluated": [
+                    c.model_dump() for c in smart_result.concepts_evaluated
+                ],
+                "missing_concepts": smart_result.missing_concepts,
+                "unexpected_insights": smart_result.unexpected_insights,
+                "eval_latency_ms": smart_result.eval_latency_ms,
+                "model_used": smart_result.model_used,
+                "provider_used": smart_result.provider_used,
+            }
+        except Exception as exc:
+            logger.warning(
+                "Smart mode evaluator failed or unreachable (%s). Gracefully falling back to token diff evaluation.",
+                exc,
+            )
+            return {
+                "mode_used": "semantic",
+                "transcribed_text": cleaned_transcription,
+                "analysis": evaluation_results,
+                "is_smart": False,
+                "fallback_notice": f"Smart conceptual evaluator currently unreachable ({exc}). Showing token diff analysis.",
+            }
 
     except HTTPException:
         raise
@@ -833,111 +974,6 @@ async def live_recitation_websocket(websocket: WebSocket, token: Optional[str] =
         except Exception:
             pass
 
-# -------------------------------------------------------------------------
-# HTTP BATCH VERIFICATION ENDPOINT
-# -------------------------------------------------------------------------
-@app.post(
-    "/verify-recitation/",
-    summary="Batch Recitation Verification",
-    description=(
-        "Transcribes an uploaded audio file via Gemini 3.6 Flash and evaluates it against the reference text. "
-        "Supports three evaluation modes: 'strict' (verbatim), 'semantic' (embedding cosine), "
-        "and 'smart' (deep conceptual LLM evaluation via Qwen2.5-3B / Ollama)."
-    ),
-)
-@limiter.limit("10/minute")
-async def verify_recitation_endpoint(
-    request: Request,
-    reference_text: str = Form(...),
-    mode: Literal["strict", "semantic", "smart"] = Form("strict"),
-    file: UploadFile = File(...)
-):
-    client_ip = request.client.host
-    check_and_update_rate_limit(client_ip)
-
-    if not file.filename:
-        raise HTTPException(status_code=400, detail="Invalid audio upload file.")
-
-    try:
-        # Read audio payload directly into memory (No temp file needed)
-        audio_bytes = await file.read()
-        mime_type = file.content_type or "audio/wav"
-
-        # ── Step 1: Transcribe audio via Gemini 2.5 Flash ────────────────────
-        async with inference_semaphore:
-            raw_transcription = await transcribe_audio_with_gemini(
-                audio_bytes=audio_bytes,
-                mime_type=mime_type,
-                reference_hint=reference_text,  # Primes model on technical vocabulary
-            )
-
-        # ── Step 1.5: Apply Learned User Corrections & Speech Aliases ──────
-        cleaned_transcription = normalize_transcript_with_aliases(raw_transcription)
-
-        # ── Step 2: Compute token-level diff ────────────────────────────────
-        normalized_reference = reference_text if contains_arabic(reference_text) else normalize_text_advanced(reference_text, is_reference=True)
-        eval_mode = mode if mode != "smart" else "semantic"  # fallback engine for smart mode diff
-        session = EvaluationSession(normalized_reference, mode=eval_mode)
-        
-        healed_transcription = heal_split_compounds(session.ref_words, cleaned_transcription)
-        evaluation_results = session.evaluate_full_transport(healed_transcription)
-
-        # ── Step 3a: strict / semantic → return token diff ──────────────────
-        if mode in ("strict", "semantic"):
-            return {
-                "mode_used": mode,
-                "transcribed_text": cleaned_transcription,
-                "analysis": evaluation_results,
-                "is_smart": False,
-            }
-
-        # ── Step 3b: smart → LLM conceptual evaluation ──────────────────────
-        evaluator = get_evaluator()
-        try:
-            smart_result = await evaluator.evaluate(
-                reference_text=reference_text,
-                transcript=cleaned_transcription,
-                max_concepts=12,
-            )
-        except ValueError as exc:
-            logger.error("Configuration error in semantic evaluator: %s", exc)
-            raise HTTPException(status_code=500, detail=str(exc))
-        except RuntimeError as exc:
-            detail = str(exc)
-            logger.error("Smart mode evaluation failed: %s", detail)
-            if "Cannot connect" in detail:
-                raise HTTPException(
-                    status_code=503,
-                    detail=(
-                        f"Evaluator provider '{evaluator.provider_name}' is unreachable. "
-                        "Please verify your API key or local service."
-                    ),
-                )
-            raise HTTPException(status_code=500, detail=detail)
-
-        return {
-            "mode_used": "smart",
-            "transcribed_text": cleaned_transcription,
-            "analysis": evaluation_results,
-            "is_smart": True,
-            "overall_score": smart_result.overall_score,
-            "grade_label": smart_result.grade_label,
-            "feedback_summary": smart_result.feedback_summary,
-            "concepts_evaluated": [
-                c.model_dump() for c in smart_result.concepts_evaluated
-            ],
-            "missing_concepts": smart_result.missing_concepts,
-            "unexpected_insights": smart_result.unexpected_insights,
-            "eval_latency_ms": smart_result.eval_latency_ms,
-            "model_used": smart_result.model_used,
-            "provider_used": smart_result.provider_used,
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Verification pipeline failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Internal Pipeline Error: {str(e)}")
 
 # -------------------------------------------------------------------------
 # HTTP DOCUMENT REFERENCE TEXT EXTRACTION ENDPOINT ($0 LOCAL OCR / PDF / DOCX / TXT / MD)

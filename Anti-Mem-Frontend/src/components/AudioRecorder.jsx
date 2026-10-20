@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import AudioVisualizer from "@/components/AudioVisualizer";
 
 // تم إضافة onRecordingStart و onRecordingCancel كـ props جديدة هنا لربطها بالـ page.js
 export default function AudioRecorder({
@@ -183,7 +184,8 @@ export default function AudioRecorder({
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
-          autoGainControl: true
+          autoGainControl: true,
+          channelCount: 1,
         }
       });
 
@@ -362,20 +364,19 @@ export default function AudioRecorder({
           )}
         </span>
 
-        {/* MODERN HUD AUDIO WAVE ANIMATION */}
-        {isRecording && !isPaused && (
-          <div className="flex items-center gap-0.5 mt-3 h-4">
-            {[...Array(9)].map((_, i) => (
-              <span
-                key={i}
-                className={`w-0.75 bg-[#E04D75] rounded-full transition-all duration-150 ${isSilent ? "h-1 opacity-40" : "animate-pulse h-3"
-                  }`}
-                style={{
-                  animationDelay: `${i * 120}ms`,
-                  animationDuration: isSilent ? '0s' : '0.6s'
-                }}
-              />
-            ))}
+        {/* Real-time Dynamic Waveform & Listening Indicator */}
+        {isRecording && (
+          <div className="w-full max-w-[220px] mt-2 px-2">
+            <AudioVisualizer
+              stream={mediaRecorderRef.current?.stream}
+              isActive={isRecording}
+              isPaused={isPaused}
+              isDarkMode={isDarkMode}
+              height={22}
+              barCount={24}
+              minBarHeight={2.5}
+              showStatusCue={false}
+            />
           </div>
         )}
       </div>

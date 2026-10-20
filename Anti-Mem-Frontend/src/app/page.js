@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import AudioRecorder from "@/components/AudioRecorder";
+import AudioVisualizer from "@/components/AudioVisualizer";
 import GradingCanvas from "@/components/GradingCanvas";
 import PracticeArena from "@/components/practice/PracticeArena";
 import CameraCaptureModal from "@/components/CameraCaptureModal";
@@ -12,8 +13,21 @@ import FeedbackWidget from "@/components/FeedbackWidget";
 import OnboardingTour, { TOUR_STORAGE_KEY } from "@/components/OnboardingTour";
 import Tooltip from "@/components/Tooltip";
 import { playTapSound } from "@/lib/soundFx";
-import { containsArabic, getSpeechLang } from "@/lib/arabicText";
+import { containsArabic, getSpeechLang, computeLiveWordStatus } from "@/lib/arabicText";
 import { Camera, ArrowLeft, ArrowRight, ChevronRight, RotateCcw } from "lucide-react";
+
+function PinkRibbonIcon({ className = "w-3.5 h-3.5" }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M12 2C8.69 2 6 4.69 6 8c0 2.8 1.8 6.1 3.7 9.1L6.5 22h3.2l2.3-3.8 2.3 3.8h3.2l-3.2-4.9C16.2 14.1 18 10.8 18 8c0-3.31-2.69-6-6-6zm0 3c1.66 0 3 1.34 3 3 0 1.8-1.3 4.4-3 7-1.7-2.6-3-5.2-3-7 0-1.66 1.34-3 3-3z" />
+    </svg>
+  );
+}
 
 export default function Home() {
   const [referenceText, setReferenceText] = useState("");
@@ -36,6 +50,8 @@ export default function Home() {
   const [liveTranscript, setLiveTranscript] = useState("");
 
   const [liveSessionScore, setLiveSessionScore] = useState(100);
+  const [revealedWordsCount, setRevealedWordsCount] = useState(0);
+  const revealedWordsCountRef = useRef(0);
 
   const [hintMessage, setHintMessage] = useState("");
   const [revealMessage, setRevealMessage] = useState("");
@@ -53,6 +69,17 @@ export default function Home() {
   const recognitionRef = useRef(null);
   const isLiveActiveRef = useRef(false);
   const isRestartingRef = useRef(false);
+  const referenceTextRef = useRef(referenceText);
+  const liveWordsStatusRef = useRef(liveWordsStatus);
+
+  useEffect(() => {
+    referenceTextRef.current = referenceText;
+  }, [referenceText]);
+
+  useEffect(() => {
+    liveWordsStatusRef.current = liveWordsStatus;
+  }, [liveWordsStatus]);
+
   const singleFileInputRef = useRef(null);
   const page1InputRef = useRef(null);
   const page2InputRef = useRef(null);
@@ -195,7 +222,12 @@ export default function Home() {
   const recordTimerRef = useRef(null);
   const audioRef = useRef(null);
 
-  // Fake Waveform generation for styling
+  // Audio streams for real-time visualizer
+  const [batchAudioStream, setBatchAudioStream] = useState(null);
+  const [liveAudioStream, setLiveAudioStream] = useState(null);
+  const liveStreamRef = useRef(null);
+
+  // Fake Waveform generation for styling (used by audio player)
   const waveformHeights = useRef(Array.from({ length: 30 }, () => Math.floor(Math.random() * 60) + 20));
 
   useEffect(() => {
@@ -219,6 +251,13 @@ export default function Home() {
         socketRef.current.close();
       }
       stopVoiceCapture();
+      if (liveStreamRef.current) {
+        liveStreamRef.current.getTracks().forEach((track) => track.stop());
+        liveStreamRef.current = null;
+      }
+      if (mediaRecorderRef.current?.stream) {
+        mediaRecorderRef.current.stream.getTracks().forEach((track) => track.stop());
+      }
     };
   }, []);
 
@@ -260,7 +299,15 @@ export default function Home() {
     setIsSubmitted(false);
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1,
+        },
+      });
+      setBatchAudioStream(stream);
       const recorder = new MediaRecorder(stream);
       mediaRecorderRef.current = recorder;
       audioChunksRef.current = [];
@@ -270,6 +317,7 @@ export default function Home() {
       };
 
       recorder.onstop = () => {
+        setBatchAudioStream(null);
         const blob = new Blob(audioChunksRef.current, { type: "audio/webm" });
         if (blob.size > 0) {
           const url = URL.createObjectURL(blob);
@@ -311,6 +359,7 @@ export default function Home() {
   };
 
   const stopRecording = () => {
+    setBatchAudioStream(null);
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       try {
         if (typeof mediaRecorderRef.current.requestData === "function") {
@@ -325,6 +374,7 @@ export default function Home() {
   const cancelRecording = () => {
     if (cancelVerification) cancelVerification();
     stopRecording();
+    setBatchAudioStream(null);
     if (audioUrl) {
       URL.revokeObjectURL(audioUrl);
     }
@@ -338,6 +388,7 @@ export default function Home() {
 
   const cancelDirectly = () => {
     if (cancelVerification) cancelVerification();
+    setBatchAudioStream(null);
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       mediaRecorderRef.current.onstop = null;
       mediaRecorderRef.current.stop();
@@ -372,6 +423,7 @@ export default function Home() {
 
   const submitDirectly = () => {
     if (isLoading) return;
+    setBatchAudioStream(null);
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       try {
         if (typeof mediaRecorderRef.current.requestData === "function") {
@@ -380,6 +432,7 @@ export default function Home() {
       } catch (e) { }
 
       mediaRecorderRef.current.onstop = () => {
+        setBatchAudioStream(null);
         const blob = new Blob(audioChunksRef.current, { type: "audio/webm" });
         if (blob.size > 0) {
           const url = URL.createObjectURL(blob);
@@ -464,62 +517,105 @@ export default function Home() {
     }
   };
 
-  const startVoiceCapture = () => {
+  const startVoiceCapture = (explicitRefText) => {
     if (!isLiveActiveRef.current) return;
 
     stopVoiceCapture();
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      setLiveSystemMessage("Web Speech API is not supported in this browser version.");
+      setLiveSystemMessage("Web Speech API is not supported in this browser version. Please use Google Chrome, Microsoft Edge, or Safari.");
       return;
     }
+
+    const currentRef = (explicitRefText !== undefined ? explicitRefText : (referenceTextRef.current || referenceText || "")).trim();
+    // Dynamic Arabic character check right at the exact moment of initialization
+    const isArabic = /[\u0600-\u06FF]/.test(currentRef);
+    const targetLang = isArabic ? "ar-SA" : "en-US";
 
     const recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
-    // Speech recognition language follows the reference text: Arabic => ar-SA, otherwise en-US
-    recognition.lang = getSpeechLang(referenceText);
+    recognition.maxAlternatives = 1;
+    recognition.lang = targetLang;
 
-    // Each final result index is forwarded to the backend exactly once (no duplicated chunks)
+    console.log(`[SpeechRecognition] Initializing recognition with lang='${recognition.lang}' (isArabic: ${isArabic}) for text: "${currentRef.slice(0, 35)}..."`);
+
+    recognition.onstart = () => {
+      console.log(`[SpeechRecognition] onstart fired: actively listening with lang='${recognition.lang}'`);
+      setLiveSystemMessage(`Live Listening Active (${isArabic ? "Arabic: ar-SA" : "English: en-US"}). Speak clearly into mic...`);
+    };
+
     const sentFinalIndices = new Set();
+    const refWords = currentRef.split(/\s+/).filter(Boolean);
 
     recognition.onresult = (event) => {
       if (!isLiveActiveRef.current) return;
 
-      let interimTranscript = "";
-      let finalWordChunk = "";
+      let accumulatedFinal = "";
+      let currentInterim = "";
 
-      for (let i = event.resultIndex; i < event.results.length; ++i) {
-        const transcriptPart = event.results[i][0].transcript;
-        if (event.results[i].isFinal) {
-          if (sentFinalIndices.has(i)) continue;
-          sentFinalIndices.add(i);
-          finalWordChunk += transcriptPart;
+      for (let i = 0; i < event.results.length; ++i) {
+        const item = event.results[i];
+        const transcriptPart = item[0]?.transcript || "";
+        if (item.isFinal) {
+          accumulatedFinal += transcriptPart + " ";
+          if (!sentFinalIndices.has(i)) {
+            sentFinalIndices.add(i);
+            const chunkToSend = transcriptPart.trim();
+            if (chunkToSend && socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+              socketRef.current.send(JSON.stringify({ text: chunkToSend }));
+            }
+          }
         } else {
-          interimTranscript += transcriptPart;
+          currentInterim += transcriptPart;
         }
       }
 
-      const displayingText = (finalWordChunk || interimTranscript).trim();
-      if (displayingText) {
-        setLiveTranscript(displayingText);
+      const fullLiveText = `${accumulatedFinal}${currentInterim}`.trim();
+      console.log(`[SpeechRecognition] onresult (lang: ${recognition.lang}): "${fullLiveText}"`);
 
-        if (finalWordChunk.trim() && socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-          socketRef.current.send(JSON.stringify({ text: finalWordChunk.trim() }));
+      if (fullLiveText) {
+        // 1. Immediately push live transcript to UI state so words appear as user speaks
+        setLiveTranscript(fullLiveText);
+
+        // 2. Real-time client-side word alignment with Arabic normalization (0ms latency chips)
+        const targetRefWords = refWords.length > 0 ? refWords : (referenceTextRef.current || "").trim().split(/\s+/).filter(Boolean);
+        const updatedStatus = computeLiveWordStatus(targetRefWords, fullLiveText, liveWordsStatusRef.current);
+        setLiveWordsStatus(updatedStatus);
+        liveWordsStatusRef.current = updatedStatus;
+
+        // 3. Dynamic score update
+        const recitedWords = updatedStatus.filter((item) => item.status !== "pending");
+        const correctWords = updatedStatus.filter((item) => item.status === "correct");
+        if (recitedWords.length > 0) {
+          const rawAcc = Math.round((correctWords.length / recitedWords.length) * 100);
+          const liveAcc = Math.max(0, rawAcc - (revealedWordsCountRef.current * 10));
+          setLiveSessionScore(liveAcc);
         }
       }
     };
 
     recognition.onerror = (err) => {
-      const recoverableErrors = ["network", "no-speech", "aborted"];
+      console.warn(`[SpeechRecognition] onerror: ${err.error}`, err);
 
-      if (recoverableErrors.includes(err.error)) {
-        console.warn("Browser mic stream warning:", err.error);
+      if (err.error === "not-allowed") {
+        setLiveSystemMessage("Microphone permission was denied. Please allow microphone access in your browser settings.");
+        return;
+      }
+      if (err.error === "audio-capture") {
+        setLiveSystemMessage("Microphone hardware error. No sound capture device detected.");
+        return;
+      }
+      if (err.error === "no-speech") {
+        setLiveSystemMessage("Listening for recitation... Speak clearly into your microphone.");
+      } else if (err.error === "network") {
+        setLiveSystemMessage("Speech network glitch. Reconnecting speech recognition in 1.5s...");
       } else {
-        console.error("Browser mic stream error:", err.error);
+        setLiveSystemMessage(`Microphone warning: ${err.error}`);
       }
 
+      const recoverableErrors = ["network", "no-speech", "aborted"];
       if (recoverableErrors.includes(err.error) && isLiveActiveRef.current) {
         const retryDelay = err.error === "network" ? 1500 : 300;
 
@@ -527,13 +623,9 @@ export default function Home() {
           isRestartingRef.current = true;
           stopVoiceCapture();
 
-          if (err.error === "network") {
-            setLiveSystemMessage("Network connection glitch. Reconnecting microphone in 1.5s...");
-          }
-
           setTimeout(() => {
             if (isLiveActiveRef.current) {
-              startVoiceCapture();
+              startVoiceCapture(currentRef);
             }
             isRestartingRef.current = false;
           }, retryDelay);
@@ -542,20 +634,25 @@ export default function Home() {
     };
 
     recognition.onend = () => {
-      // Result indices restart from 0 on every (re)start of the session
-      sentFinalIndices.clear();
+      console.log(`[SpeechRecognition] onend fired (lang: ${recognition.lang}, active: ${isLiveActiveRef.current})`);
       if (isLiveActiveRef.current && !isRestartingRef.current) {
         try {
           recognition.start();
-        } catch (e) { }
+          console.log(`[SpeechRecognition] Auto-restarted listening with lang='${recognition.lang}'`);
+        } catch (e) {
+          console.warn("[SpeechRecognition] Auto-restart note:", e);
+        }
       }
     };
 
     recognitionRef.current = recognition;
     try {
+      recognition.lang = targetLang;
       recognition.start();
+      console.log(`[SpeechRecognition] recognition.start() successfully invoked with lang='${recognition.lang}'`);
     } catch (e) {
-      console.warn("Failed starting recognition flow:", e);
+      console.error("[SpeechRecognition] Failed invoking recognition.start():", e);
+      setLiveSystemMessage(`Could not start microphone recognition: ${e.message || e}`);
     }
   };
 
@@ -563,13 +660,22 @@ export default function Home() {
     if (isLiveActive) {
       if (socketRef.current) {
         if (socketRef.current.readyState === WebSocket.OPEN) {
-          socketRef.current.send(JSON.stringify({ action: "terminate_session" }));
+          try {
+            socketRef.current.send(JSON.stringify({ action: "terminate_session" }));
+          } catch (e) { }
         }
-        socketRef.current.close();
+        try {
+          socketRef.current.close();
+        } catch (e) { }
       }
       setIsLiveActive(false);
       isLiveActiveRef.current = false;
       stopVoiceCapture();
+      if (liveStreamRef.current) {
+        liveStreamRef.current.getTracks().forEach((track) => track.stop());
+        liveStreamRef.current = null;
+      }
+      setLiveAudioStream(null);
       setLiveSystemMessage("Live Session Closed.");
       setHintMessage("");
       setRevealMessage("");
@@ -579,28 +685,64 @@ export default function Home() {
         return;
       }
 
+      // 1. Immediately engage active flags so UI and speech capture respond instantly
+      setIsLiveActive(true);
+      isLiveActiveRef.current = true;
+      setIsTextHidden(true);
       setLiveTranscript("");
-      setLiveWordsStatus([]);
       setLiveIndex(0);
       setLiveSessionScore(100);
+      setRevealedWordsCount(0);
+      revealedWordsCountRef.current = 0;
       setHasLiveAlarm(false);
-      setLiveSystemMessage("Connecting to real-time evaluation node...");
       setHintMessage("");
       setRevealMessage("");
-      setIsTextHidden(true);
 
+      // 2. Pre-populate initial word alignment chips from ground truth text (all visible as pending)
+      const initialWords = referenceText
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => ({ word: w, status: "pending" }));
+      setLiveWordsStatus(initialWords);
+      liveWordsStatusRef.current = initialWords;
+
+      // 3. Immediately start speech recognition with current referenceText
+      startVoiceCapture(referenceText);
+
+      // Connect live audio stream for real-time visualizer
+      if (navigator.mediaDevices?.getUserMedia) {
+        navigator.mediaDevices
+          .getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            },
+          })
+          .then((stream) => {
+            if (isLiveActiveRef.current) {
+              liveStreamRef.current = stream;
+              setLiveAudioStream(stream);
+            } else {
+              stream.getTracks().forEach((t) => t.stop());
+            }
+          })
+          .catch((err) => {
+            console.warn("[LiveAssistant] Could not open live visualizer stream:", err);
+          });
+      }
+
+      // 4. Connect WebSocket in background
       const apiBase = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/+$/, "");
       const wsBase = apiBase.replace(/^http/, "ws");
       const wsUrl = `${wsBase}/live-recitation`;
-      console.log("Attempting WebSocket connection to:", wsUrl);
+      console.log("[LiveAssistant] Attempting WebSocket connection to:", wsUrl);
       const ws = new WebSocket(wsUrl);
       socketRef.current = ws;
 
       ws.onopen = () => {
-        setIsLiveActive(true);
-        isLiveActiveRef.current = true;
-        setLiveSystemMessage("Session Active. Start speaking smoothly...");
-
+        console.log("[LiveAssistant] WebSocket connection established.");
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(
             JSON.stringify({
@@ -609,8 +751,6 @@ export default function Home() {
             })
           );
         }
-
-        startVoiceCapture();
       };
 
       ws.onmessage = (event) => {
@@ -726,10 +866,49 @@ export default function Home() {
   };
 
   const handleRequestReveal = () => {
+    playTapSound();
+    const currentStatus = [...liveWordsStatusRef.current];
+    const nextPendingIdx = currentStatus.findIndex((item) => item.status === "pending");
+    if (nextPendingIdx === -1) {
+      return; // All words already recited or revealed
+    }
+
+    // Reveal this word
+    currentStatus[nextPendingIdx] = {
+      ...currentStatus[nextPendingIdx],
+      status: "revealed",
+      revealed: true,
+      assisted: true,
+    };
+    setLiveWordsStatus(currentStatus);
+    liveWordsStatusRef.current = currentStatus;
+
+    // Increment penalty count (-10% per revealed word)
+    const nextCount = revealedWordsCountRef.current + 1;
+    revealedWordsCountRef.current = nextCount;
+    setRevealedWordsCount(nextCount);
+
+    // Compute updated penalized live accuracy
+    const recitedWords = currentStatus.filter((item) => item.status !== "pending");
+    const correctWords = currentStatus.filter((item) => item.status === "correct");
+    let baseAcc = 100;
+    if (recitedWords.length > 0) {
+      baseAcc = Math.round((correctWords.length / recitedWords.length) * 100);
+    }
+    const penalizedScore = Math.max(0, baseAcc - nextCount * 10);
+    setLiveSessionScore(penalizedScore);
+
+    // Notify backend WebSocket if active
     if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-      setHintMessage("");
-      setLiveSessionScore((prev) => Math.max(0, parseFloat((prev - 1).toFixed(2))));
-      socketRef.current.send(JSON.stringify({ action: "request_reveal" }));
+      try {
+        socketRef.current.send(
+          JSON.stringify({
+            action: "request_reveal",
+            word_index: nextPendingIdx,
+            word: currentStatus[nextPendingIdx].word,
+          })
+        );
+      } catch (e) { }
     }
   };
 
@@ -741,8 +920,10 @@ export default function Home() {
           transcribed_text: liveTranscript,
           analysis: liveWordsStatus,
           isLiveMatrix: true,
+          isLiveActive: isLiveActive,
           liveIndex: liveIndex,
-          session_score: parseFloat(liveSessionScore.toFixed(2)),
+          session_score: parseFloat(Math.max(0, liveSessionScore).toFixed(1)),
+          revealed_count: revealedWordsCount,
         }
         : null
       : evaluationResult;
@@ -752,18 +933,7 @@ export default function Home() {
   const hasEvaluation = !!derivedEvaluationResult || isLoading || !!error;
   const isWelcomeState = !hasEvaluation && !isLiveActive && experienceMode !== "practice";
 
-  function PinkRibbonIcon({ className = "w-3.5 h-3.5" }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className={className}
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path d="M12 2C8.69 2 6 4.69 6 8c0 2.8 1.8 6.1 3.7 9.1L6.5 22h3.2l2.3-3.8 2.3 3.8h3.2l-3.2-4.9C16.2 14.1 18 10.8 18 8c0-3.31-2.69-6-6-6zm0 3c1.66 0 3 1.34 3 3 0 1.8-1.3 4.4-3 7-1.7-2.6-3-5.2-3-7 0-1.66 1.34-3 3-3z" />
-    </svg>
-  );
-}
+
   return (
     <div
       className={`h-screen max-h-[100dvh] flex flex-col relative overflow-hidden transition-colors duration-500 ${isDarkMode ? "bg-[#1A0D14] text-[#FCE7EC]" : "bg-[#FCE7EC] text-[#2C1A2E]"
@@ -999,11 +1169,11 @@ export default function Home() {
                       border: "1px solid rgba(224, 77, 117, 0.22)",
                     } : undefined}
                   >
-                    
+
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FCE7EC] border border-[#F3BDCB] text-[#E04D75] text-xs font-semibold shadow-xs mb-5">
-  <PinkRibbonIcon className="w-3.5 h-3.5 text-[#E04D75] shrink-0" />
-  <span>Pink October For Her</span>
-</div>
+                      <PinkRibbonIcon className="w-3.5 h-3.5 text-[#E04D75] shrink-0" />
+                      <span>Pink October For Her</span>
+                    </div>
 
                     <h2
                       className={`text-lg sm:text-xl md:text-2xl font-bold mb-1.5 ${isDarkMode ? "text-[#FCE7EC]" : "text-[#2C1A2E]"
@@ -1046,90 +1216,61 @@ export default function Home() {
                   </div>
                 )}
 
-                {/* LIVE MODE: STATUS PANEL */}
+                {/* LIVE MODE: COMPACT ACOUSTIC MONITOR STRIP */}
                 {experienceMode === "live" && isLiveActive && (
                   <div
-                    className={`w-full rounded-2xl p-5 mb-6 fade-slide-up relative overflow-hidden backdrop-blur-2xl transition-all ${isDarkMode ? "glass-card shadow-2xl shadow-[#2C1A2E]/30" : "glass-card-light shadow-lg"
-                      } ${hasLiveAlarm ? "border-rose-500/40" : isLiveActive ? "border-[#E04D75]/40" : ""}`}
+                    className={`w-full rounded-xl px-3 py-1.5 mb-2.5 fade-slide-up relative overflow-hidden backdrop-blur-xl transition-all border ${
+                      isDarkMode
+                        ? "bg-[#1A0D14]/85 border-[#E04D75]/25 shadow-sm text-[#FCE7EC]"
+                        : "bg-white/90 border-[#F3BDCB] shadow-xs text-[#2C1A2E]"
+                    }`}
                   >
-                    {isLiveActive && (
-                      <div
-                        className={`absolute top-0 left-0 right-0 h-[2px] live-progress-bar ${isDarkMode ? "bg-[#2C1A2E]" : "bg-[#F3BDCB]"
-                          }`}
-                      />
-                    )}
-                    {/* Always-Visible Live Transcript Feed */}
                     <div
-                      className={`mt-4 p-3.5 rounded-xl border text-left ${isDarkMode
-                        ? "bg-[#2C1A2E]/60 border-[#E04D75]/20 text-[#F3B2C0]"
-                        : "bg-white/80 border-[#F3BDCB] text-[#2C1A2E]"
-                        }`}
-                    >
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-[#E04D75]/70">
-                          Live Transcript
+                      className={`absolute top-0 left-0 right-0 h-[2px] live-progress-bar ${
+                        isDarkMode ? "bg-[#E04D75]/40" : "bg-[#E04D75]/30"
+                      }`}
+                    />
+                    <div className="flex items-center justify-between gap-2.5">
+                      {/* Left: Tiny Pulsing Listening Status */}
+                      <div className="flex items-center gap-1.5 shrink-0 select-none">
+                        <span className="relative flex h-2 w-2">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-2 w-2 bg-[#E04D75]" />
                         </span>
-                        <span className="inline-flex items-center gap-1.5 text-[10px] text-[#E04D75] font-mono">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#E04D75] animate-pulse" />
-                          Streaming
+                        <span className="text-[11px] font-semibold text-[#E04D75] tracking-tight">
+                          🎙️ {isArabicReference ? "جاري الاستماع..." : "Listening..."}
                         </span>
                       </div>
-                      <p
-                        dir={containsArabic(liveTranscript) ? "rtl" : "ltr"}
-                        className={`text-xs leading-relaxed ${containsArabic(liveTranscript) ? "font-sans text-sm text-right" : "font-mono italic"}`}
-                      >
-                        {`"${liveTranscript || "Listening for speech..."}"`}
-                      </p>
-                    </div>
 
-                    {/* Reveal Action Bar */}
-                    {isLiveActive && (
-                      <div className="mt-4 pt-4 border-t border-[#E04D75]/[0.10] flex flex-col items-center justify-center gap-3">
-                        <button
-                          id="reveal-btn"
-                          onClick={handleRequestReveal}
-                          className={`group flex items-center gap-3 px-4 py-2.5 rounded-2xl transition-all duration-300 border active:scale-95 ${isDarkMode
-                            ? "bg-[#2C1A2E]/80 border-[#E04D75]/40 text-[#F3B2C0] hover:bg-[#E04D75]/15 hover:border-[#E04D75]/60 shadow-[0_0_20px_rgba(224,77,117,0.18)]"
-                            : "bg-[#E04D75] border-[#E04D75] text-white hover:bg-[#8A245C] shadow-sm"
-                            }`}
-                        >
-                          <div
-                            className={`flex items-center justify-center w-7 h-7 rounded-xl transition-transform group-hover:scale-110 ${isDarkMode ? "bg-[#E04D75]/20 text-[#F3B2C0]" : "bg-white/20 text-white"
-                              }`}
-                          >
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                            </svg>
-                          </div>
+                      {/* Center: Real-Time Dynamic Micro-Waveform */}
+                      <div className="flex-1 max-w-[200px] h-5 overflow-hidden flex items-center">
+                        <AudioVisualizer
+                          stream={liveAudioStream}
+                          isActive={isLiveActive}
+                          isDarkMode={isDarkMode}
+                          height={18}
+                          barCount={22}
+                          minBarHeight={2}
+                          showStatusCue={false}
+                        />
+                      </div>
 
-                          <span className="font-bold text-xs tracking-wider uppercase pr-1">
-                            Reveal Word
+                      {/* Right: Word Progress / Penalty Badge */}
+                      <div className="flex items-center gap-1.5 shrink-0 select-none">
+                        {revealedWordsCount > 0 && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-500/15 text-purple-400 border border-purple-500/30">
+                            -{revealedWordsCount * 10}%
                           </span>
-
-                          <span
-                            className={`text-[10px] font-semibold px-2.5 py-1 rounded-lg tracking-tight border ${isDarkMode
-                              ? "bg-[#F3B2C0]/10 text-[#F3B2C0] border-[#F3B2C0]/20"
-                              : "bg-white/30 text-white border-white/30"
-                              }`}
-                          >
-                            - Score Penalty
-                          </span>
-                        </button>
-
-                        {revealMessage && (
-                          <div
-                            className={`w-full p-2.5 px-3 rounded-xl text-xs font-mono font-bold leading-relaxed border fade-slide-up flex items-center justify-center gap-2.5 ${isDarkMode
-                              ? "bg-[#2C1A2E]/90 border-[#E04D75]/40 text-[#F3B2C0]"
-                              : "bg-[#E04D75]/10 border-[#F3BDCB] text-[#2C1A2E]"
-                              }`}
-                          >
-                            <span className="text-base">🔊</span>
-                            <span>{revealMessage}</span>
-                          </div>
                         )}
+                        <span
+                          className={`text-[10px] font-mono px-2 py-0.5 rounded-md ${
+                            isDarkMode ? "bg-[#E04D75]/15 text-[#F3B2C0]" : "bg-[#FCE7EC] text-[#7A526A]"
+                          }`}
+                        >
+                          {liveWordsStatus.filter((w) => w.status === "correct" || w.status === "revealed").length} / {liveWordsStatus.length}
+                        </span>
                       </div>
-                    )}
+                    </div>
                   </div>
                 )}
 
@@ -1259,16 +1400,52 @@ export default function Home() {
                       disabled={shouldHideText || isExtracting}
                       placeholder="Enter ground truth text to recite (up to 1,500 words), or tap '+' to upload Word, PDF, TXT, or 1-2 Images…"
                       rows={2}
-                      className={`w-full px-4 pt-3 pb-2 text-xs sm:text-sm leading-relaxed bg-transparent border-none outline-none resize-none transition-all placeholder-opacity-100 ${shouldHideText ? "blur-sm select-none pointer-events-none" : ""
+                      className={`w-full px-4 pt-3 pb-2 text-xs sm:text-sm leading-relaxed bg-transparent border-none outline-none resize-none transition-all placeholder-opacity-100 ${
+                        isLiveActive
+                          ? "blur-2xl opacity-0 max-h-0 min-h-0 py-0 select-none pointer-events-none"
+                          : shouldHideText
+                            ? "blur-md select-none pointer-events-none"
+                            : ""
                         } ${isDarkMode ? "text-[#FCE7EC] placeholder-[#E04D75]/50" : "text-[#2C1A2E] placeholder-[#A88295]"}`}
                       style={{
-                        minHeight: "62px",
+                        minHeight: isLiveActive ? "0px" : "62px",
                         ...(isArabicReference ? { direction: "rtl", textAlign: "right" } : {}),
                       }}
                     />
 
-                    {/* Recording active overlay */}
-                    {shouldHideText && (
+                    {/* Recording / Blind Mode active overlay */}
+                    {isLiveActive ? (
+                      <div className="py-2.5 px-3 flex items-center justify-between gap-2 flex-wrap fade-slide-up">
+                        <span
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold tracking-wide shadow-xs ${
+                            isDarkMode
+                              ? "bg-[#2C1A2E]/95 text-[#F3B2C0] border border-[#E04D75]/40"
+                              : "bg-white/95 text-[#E04D75] border border-[#F3BDCB]"
+                          }`}
+                        >
+                          <span className="w-2 h-2 rounded-full bg-[#E04D75] animate-ping shrink-0" />
+                          <span>{isArabicReference ? "🔒 التسميع غيباً — النص مخفي" : "🔒 Blind Recitation Active — Text Hidden"}</span>
+                        </span>
+
+                        {/* REVEAL WORD INLINE ACTION BUTTON */}
+                        <button
+                          type="button"
+                          id="reveal-word-btn"
+                          onClick={handleRequestReveal}
+                          className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer border ${
+                            isDarkMode
+                              ? "bg-purple-950/80 hover:bg-purple-900 border-purple-500/50 text-purple-200 hover:text-white"
+                              : "bg-purple-600 hover:bg-purple-700 border-purple-600 text-white shadow-purple-500/20"
+                          }`}
+                          title={isArabicReference ? "كشف الكلمة التالية بخصم 10% من الدرجة" : "Reveal next word (-10% score penalty)"}
+                        >
+                          <span>👁️</span>
+                          <span className="font-bold tracking-tight">
+                            {isArabicReference ? "كشف كلمة (-10%)" : "REVEAL WORD (-10%)"}
+                          </span>
+                        </button>
+                      </div>
+                    ) : shouldHideText ? (
                       <div className="inset-0 flex items-center justify-center pointer-events-none">
                         <span
                           className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest ${isDarkMode
@@ -1280,7 +1457,7 @@ export default function Home() {
                           Recording — Text Hidden
                         </span>
                       </div>
-                    )}
+                    ) : null}
                   </div>
 
                   {/* Bottom toolbar */}
@@ -1433,26 +1610,22 @@ export default function Home() {
                           {/* STATE 1: Actively Recording */}
                           {recordingStatus === "recording" || recordingStatus === "paused" ? (
                             <div className="flex items-center justify-end gap-3 flex-1 fade-slide-up">
-                              <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-                              <span className={`text-xs font-mono w-10 ${isDarkMode ? "text-[#D9BDCB]" : "text-[#2C1A2E]"}`}>
+                              <span className={`text-xs font-mono shrink-0 w-10 ${isDarkMode ? "text-[#D9BDCB]" : "text-[#2C1A2E]"}`}>
                                 {formatTime(recordTime)}
                               </span>
 
-                              {/* Waveform */}
-                              <div className="flex items-center gap-0.5 flex-1 max-w-[100px] h-6 overflow-hidden mx-2">
-                                {waveformHeights.current.map((h, i) => (
-                                  <div
-                                    key={i}
-                                    className="w-1 rounded-full bg-[#E04D75] transition-all duration-75"
-                                    style={{
-                                      height: recordingStatus === "paused" ? "10%" : `${h}%`,
-                                      animation:
-                                        recordingStatus === "recording"
-                                          ? `pulse ${Math.random() * 1 + 0.5}s infinite alternate`
-                                          : "none",
-                                    }}
-                                  />
-                                ))}
+                              {/* Real-time Dynamic Waveform & Listening Cue */}
+                              <div className="flex items-center gap-2 flex-1 min-w-[120px] max-w-[210px] mx-1">
+                                <AudioVisualizer
+                                  stream={batchAudioStream}
+                                  isActive={recordingStatus === "recording" || recordingStatus === "paused"}
+                                  isPaused={recordingStatus === "paused"}
+                                  isDarkMode={isDarkMode}
+                                  height={22}
+                                  barCount={22}
+                                  minBarHeight={2.5}
+                                  showStatusCue={true}
+                                />
                               </div>
 
                               {/* Recording Controls */}
@@ -1632,48 +1805,63 @@ export default function Home() {
                           )}
                         </>
                       ) : (
-                        /* Live mode button */
-                        <button
-                          id="live-engage-inline-btn"
-                          disabled={isAssistantLocked}
-                          onClick={handleToggleLiveAssistant}
-                          className={`flex items-center justify-center gap-1.5 px-5 py-2.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-[11px] font-bold uppercase tracking-wider transition-all duration-200 border w-full sm:w-auto ${isAssistantLocked
-                            ? isDarkMode
-                              ? "bg-[#E04D75]/[0.04] border-[#E04D75]/[0.08] text-[#E04D75]/30 cursor-not-allowed"
-                              : "bg-[#F3BDCB]/30 border-[#F3BDCB] text-[#E04D75]/30 cursor-not-allowed"
-                            : isLiveActive
-                              ? "text-rose-400 hover:scale-105 active:scale-95"
-                              : "hover:scale-105 active:scale-95 shadow-md"
-                            }`}
-                          style={
-                            isAssistantLocked
-                              ? {}
-                              : isLiveActive
-                                ? {
-                                  background: isDarkMode ? "rgba(224,77,117,0.14)" : "rgba(224,77,117,0.10)",
-                                  border: "1px solid rgba(224,77,117,0.30)",
-                                }
-                                : {
-                                  background: isDarkMode ? "rgba(224,77,117,0.18)" : "#E04D75",
-                                  border: isDarkMode ? "1px solid rgba(224,77,117,0.40)" : "1px solid #E04D75",
-                                  color: isDarkMode ? "#F3B2C0" : "#FFFFFF",
-                                }
-                          }
-                        >
-                          {isLiveActive ? (
-                            <>
-                              <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
-                              Stop
-                            </>
-                          ) : (
-                            <>
-                              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.2} stroke="currentColor" className="w-3.5 h-3.5">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
-                              </svg>
-                              Go Live
-                            </>
+                        /* Live mode controls */
+                        <>
+                          {isLiveActive && (
+                            <div className="hidden xs:flex items-center gap-2 flex-1 min-w-[110px] max-w-[190px]">
+                              <AudioVisualizer
+                                stream={liveAudioStream}
+                                isActive={isLiveActive}
+                                isDarkMode={isDarkMode}
+                                height={22}
+                                barCount={20}
+                                minBarHeight={2.5}
+                                showStatusCue={true}
+                              />
+                            </div>
                           )}
-                        </button>
+                          <button
+                            id="live-engage-inline-btn"
+                            disabled={isAssistantLocked}
+                            onClick={handleToggleLiveAssistant}
+                            className={`flex items-center justify-center gap-1.5 px-5 py-2.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-[11px] font-bold uppercase tracking-wider transition-all duration-200 border w-full sm:w-auto ${isAssistantLocked
+                              ? isDarkMode
+                                ? "bg-[#E04D75]/[0.04] border-[#E04D75]/[0.08] text-[#E04D75]/30 cursor-not-allowed"
+                                : "bg-[#F3BDCB]/30 border-[#F3BDCB] text-[#E04D75]/30 cursor-not-allowed"
+                              : isLiveActive
+                                ? "text-rose-400 hover:scale-105 active:scale-95"
+                                : "hover:scale-105 active:scale-95 shadow-md"
+                              }`}
+                            style={
+                              isAssistantLocked
+                                ? {}
+                                : isLiveActive
+                                  ? {
+                                    background: isDarkMode ? "rgba(224,77,117,0.14)" : "rgba(224,77,117,0.10)",
+                                    border: "1px solid rgba(224,77,117,0.30)",
+                                  }
+                                  : {
+                                    background: isDarkMode ? "rgba(224,77,117,0.18)" : "#E04D75",
+                                    border: isDarkMode ? "1px solid rgba(224,77,117,0.40)" : "1px solid #E04D75",
+                                    color: isDarkMode ? "#F3B2C0" : "#FFFFFF",
+                                  }
+                            }
+                          >
+                            {isLiveActive ? (
+                              <>
+                                <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                                Stop
+                              </>
+                            ) : (
+                              <>
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.2} stroke="currentColor" className="w-3.5 h-3.5">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
+                                </svg>
+                                Go Live
+                              </>
+                            )}
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>

@@ -123,17 +123,20 @@ export default function OnboardingTour({
     }
   }, [currentStep]);
 
-  // Reset to Step 1 whenever opened
-  useEffect(() => {
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (prevIsOpen !== isOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setCurrentStep(1);
     }
-  }, [isOpen]);
+  }
 
   useEffect(() => {
     if (!isOpen) return;
 
-    updateRect();
+    const rafId = requestAnimationFrame(() => {
+      updateRect();
+    });
 
     const handleResize = () => updateRect();
     const handleScroll = () => updateRect();
@@ -145,6 +148,7 @@ export default function OnboardingTour({
     const timer2 = setTimeout(updateRect, 300);
 
     return () => {
+      cancelAnimationFrame(rafId);
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("scroll", handleScroll, true);
       clearTimeout(timer1);
