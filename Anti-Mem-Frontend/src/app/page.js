@@ -14,7 +14,7 @@ import OnboardingTour, { TOUR_STORAGE_KEY } from "@/components/OnboardingTour";
 import Tooltip from "@/components/Tooltip";
 import { playTapSound } from "@/lib/soundFx";
 import { containsArabic, getSpeechLang, computeLiveWordStatus } from "@/lib/arabicText";
-import { Camera, ArrowLeft, ArrowRight, ChevronRight, RotateCcw, Mic, Radio, BookOpen, Sparkles, HelpCircle, Eye, Square, Play, Pause, Trash2, Check, RefreshCw, Volume2 } from "lucide-react";
+import { Camera, ArrowLeft, ArrowRight, ChevronRight, RotateCcw } from "lucide-react";
 
 function PinkRibbonIcon({ className = "w-3.5 h-3.5" }) {
   return (
@@ -1057,7 +1057,7 @@ export default function Home() {
 
   return (
     <div
-      className={`h-screen max-h-[100dvh] mobile-app-shell flex flex-col relative overflow-hidden transition-colors duration-500 ${isDarkMode ? "bg-[#1A0D14] text-[#FCE7EC]" : "bg-[#FCE7EC] text-[#2C1A2E]"
+      className={`h-screen max-h-[100dvh] flex flex-col relative overflow-hidden transition-colors duration-500 ${isDarkMode ? "bg-[#1A0D14] text-[#FCE7EC]" : "bg-[#FCE7EC] text-[#2C1A2E]"
         }`}
       style={{ fontFamily: "'Geist', 'Inter', system-ui, sans-serif" }}
     >
@@ -1065,8 +1065,7 @@ export default function Home() {
       {toast && (
         <div
           role="alert"
-          className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-sm sm:max-w-md w-[92%] sm:w-auto px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold shadow-2xl backdrop-blur-2xl border transition-all animate-in fade-in slide-in-from-top-3 flex items-center justify-between gap-3 pointer-events-auto ${
-            toast.type === "error"
+          className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-sm sm:max-w-md w-[92%] sm:w-auto px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold shadow-2xl backdrop-blur-2xl border transition-all animate-in fade-in slide-in-from-top-3 flex items-center justify-between gap-3 pointer-events-auto ${toast.type === "error"
               ? isDarkMode
                 ? "bg-rose-950/95 border-rose-500/50 text-rose-200 shadow-rose-950/50"
                 : "bg-rose-50 border-rose-300 text-rose-800 shadow-rose-200/50"
@@ -1077,7 +1076,7 @@ export default function Home() {
                 : isDarkMode
                   ? "bg-[#2C1A2E]/95 border-[#E04D75]/40 text-[#FCE7EC] shadow-black/50"
                   : "bg-white/95 border-[#F3BDCB] text-[#2C1A2E] shadow-pink-100"
-          }`}
+            }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="text-base shrink-0">
@@ -1114,29 +1113,19 @@ export default function Home() {
         </div>
       )}
 
-      {/* ── TOP NAVIGATION BAR (Slim 48-52px Mobile App Bar) ────────────────────────── */}
+      {/* ── TOP NAVIGATION BAR ──────────────────────────────────── */}
       <header
-        className={`shrink-0 relative z-30 w-full px-3 sm:px-6 pt-[max(10px,env(safe-area-inset-top,10px))] pb-2 min-h-[48px] max-h-[52px] sm:max-h-none flex items-center justify-between gap-x-2 transition-all duration-300 ${isDarkMode
-          ? "border-b border-[#E04D75]/[0.12] bg-[#1A0D14]/85 backdrop-blur-2xl"
-          : "border-b border-[#F3BDCB]/40 bg-white/40 backdrop-blur-md sm:bg-transparent sm:border-transparent"
+        className={`shrink-0 relative z-30 w-full px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-y-2 gap-x-2 transition-all duration-300 ${isDarkMode
+          ? "border-b border-[#E04D75]/[0.12] bg-[#1A0D14]/80 backdrop-blur-2xl"
+          : "bg-transparent"
           }`}
       >
-        {/* Logo & Status Indicator & Walkthrough Trigger */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          <div className="relative flex items-center justify-center">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.2} stroke="currentColor" className="w-5 h-5 sm:w-6 sm:h-6 text-[#E04D75]" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
-            </svg>
-            {/* Live acoustic / connection pulse indicator */}
-            <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-              <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isLiveActive ? "bg-rose-400" : "bg-emerald-400"}`} />
-              <span className={`relative inline-flex rounded-full h-2 w-2 ${isLiveActive ? "bg-[#E04D75]" : "bg-emerald-500"}`} />
-            </span>
-          </div>
-
-          <span className="text-[#2C1A2E] dark:text-[#FCE7EC] font-extrabold tracking-wider text-xs sm:text-base hidden xs:inline">
-            AURA
-          </span>
+        {/* Logo & How It Works Walkthrough Trigger */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 sm:w-6 sm:h-6 md:w-7 md:h-7 text-[#E04D75]" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
+          </svg>
+          <span className="text-[#2C1A2E] font-extrabold tracking-wider text-sm sm:text-base md:text-lg">AURA RECITE</span>
 
           {/* Re-accessible "How It Works" Header Trigger */}
           <button
@@ -1149,23 +1138,23 @@ export default function Home() {
               }
               setIsTourOpen(true);
             }}
-            className={`inline-flex items-center justify-center w-8 h-8 sm:w-auto sm:px-2.5 sm:py-1 rounded-full text-xs font-semibold border transition-all active:scale-95 cursor-pointer ${isDarkMode
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer ${isDarkMode
               ? "bg-[#2C1A2E]/80 border-[#E04D75]/40 text-[#F3B2C0] hover:bg-[#E04D75]/25 hover:text-white"
               : "bg-white/80 border-[#F3BDCB] text-[#7A526A] hover:bg-[#FCE7EC] hover:text-[#E04D75] shadow-xs"
               }`}
             title="How it works - Restart Walkthrough"
-            aria-label="How it works"
           >
-            <span className="hidden sm:inline mr-1">How it works</span>
+            <span className="hidden sm:inline">How it works</span>
             <span className="w-4 h-4 rounded-full bg-[#E04D75] text-white flex items-center justify-center text-[10px] font-bold leading-none">?</span>
           </button>
         </div>
 
-        {/* Right: Modern segmented tab bar / pill selector [Batch | Live | Practice] */}
+        {/* Right: Controls */}
         <div className="flex items-center gap-2 shrink-0">
+          {/* Mode Switcher */}
           <div
             id="tour-step-navigation-modes"
-            className="flex items-center p-0.5 sm:p-1 rounded-full gap-0.5 bg-white/85 dark:bg-[#2C1A2E]/90 backdrop-blur-md border border-[#F3BDCB] dark:border-[#E04D75]/30 shadow-xs"
+            className="flex items-center p-0.5 sm:p-1 rounded-full gap-0.5 bg-white/80 backdrop-blur-md border border-[#F3BDCB] shadow-xs"
           >
             <Tooltip text="Full recitation grading after recording" position="bottom">
               <button
@@ -1175,7 +1164,7 @@ export default function Home() {
                   setExperienceMode("batch");
                   if (isLiveActive) handleToggleLiveAssistant();
                 }}
-                className={`min-h-[38px] sm:min-h-[30px] px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all duration-200 cursor-pointer active:scale-95 ${experienceMode === "batch"
+                className={`px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all duration-200 cursor-pointer ${experienceMode === "batch"
                   ? "bg-[#E04D75] text-white shadow-sm"
                   : isDarkMode
                     ? "text-[#F3B2C0] hover:text-white"
@@ -1193,7 +1182,7 @@ export default function Home() {
                   if (resetError) resetError();
                   setExperienceMode("live");
                 }}
-                className={`min-h-[38px] sm:min-h-[30px] px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all duration-200 flex items-center gap-1 cursor-pointer active:scale-95 ${experienceMode === "live"
+                className={`px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all duration-200 flex items-center gap-1 sm:gap-1.5 cursor-pointer ${experienceMode === "live"
                   ? "bg-[#E04D75] text-white shadow-sm"
                   : isDarkMode
                     ? "text-[#F3B2C0] hover:text-white"
@@ -1215,7 +1204,7 @@ export default function Home() {
                   setExperienceMode("practice");
                   if (isLiveActive) handleToggleLiveAssistant();
                 }}
-                className={`min-h-[38px] sm:min-h-[30px] px-3 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all duration-200 flex items-center gap-1 cursor-pointer active:scale-95 ${experienceMode === "practice"
+                className={`px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all duration-200 flex items-center gap-1 sm:gap-1.5 cursor-pointer ${experienceMode === "practice"
                   ? "bg-[#E04D75] text-white shadow-sm"
                   : isDarkMode
                     ? "text-[#F3B2C0] hover:text-white"
@@ -1315,9 +1304,7 @@ export default function Home() {
       </div>
 
       {/* ── MAIN CONTENT ────────────────────────────────────────── */}
-      <main className={`relative z-10 flex-1 min-h-0 flex flex-col items-center justify-between px-3 sm:px-6 md:px-8 pt-1.5 overflow-hidden w-full ${
-        experienceMode === "practice" ? "pb-1.5" : "pb-24 md:pb-1.5"
-      }`}>
+      <main className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-between px-3 sm:px-6 md:px-8 py-1.5 overflow-hidden w-full">
         <div className="w-full max-w-xl flex-1 min-h-0 flex flex-col justify-between gap-2.5 mx-auto">
           {experienceMode === "practice" ? (
             <div className="flex-1 min-h-0 w-full overflow-y-auto overscroll-contain pr-1 custom-scrollbar">
@@ -1331,7 +1318,7 @@ export default function Home() {
           ) : (
             <>
               {/* ══ TOP SECTION: EVALUATION / WELCOME (INDEPENDENT SCROLL CONTAINER) ══════════ */}
-              <div className={`flex-1 min-h-0 w-full overflow-y-auto overscroll-contain pr-1 custom-scrollbar flex flex-col ${isLiveActive || hasEvaluation ? "max-h-none" : "max-h-[45vh] sm:max-h-[60vh]"}`}>
+              <div className="flex-1 min-h-0 w-full overflow-y-auto overscroll-contain pr-1 custom-scrollbar flex flex-col max-h-[45vh] sm:max-h-[60vh]">
                 {/* WELCOME STATE */}
                 {isWelcomeState && (
                   <div
@@ -1392,16 +1379,14 @@ export default function Home() {
                 {/* LIVE MODE: COMPACT ACOUSTIC MONITOR STRIP */}
                 {experienceMode === "live" && isLiveActive && (
                   <div
-                    className={`w-full rounded-xl px-3 py-1.5 mb-2.5 fade-slide-up relative overflow-hidden backdrop-blur-xl transition-all border ${
-                      isDarkMode
+                    className={`w-full rounded-xl px-3 py-1.5 mb-2.5 fade-slide-up relative overflow-hidden backdrop-blur-xl transition-all border ${isDarkMode
                         ? "bg-[#1A0D14]/85 border-[#E04D75]/25 shadow-sm text-[#FCE7EC]"
                         : "bg-white/90 border-[#F3BDCB] shadow-xs text-[#2C1A2E]"
-                    }`}
+                      }`}
                   >
                     <div
-                      className={`absolute top-0 left-0 right-0 h-[2px] live-progress-bar ${
-                        isDarkMode ? "bg-[#E04D75]/40" : "bg-[#E04D75]/30"
-                      }`}
+                      className={`absolute top-0 left-0 right-0 h-[2px] live-progress-bar ${isDarkMode ? "bg-[#E04D75]/40" : "bg-[#E04D75]/30"
+                        }`}
                     />
                     <div className="flex items-center justify-between gap-2.5">
                       {/* Left: Tiny Pulsing Listening Status */}
@@ -1436,9 +1421,8 @@ export default function Home() {
                           </span>
                         )}
                         <span
-                          className={`text-[10px] font-mono px-2 py-0.5 rounded-md ${
-                            isDarkMode ? "bg-[#E04D75]/15 text-[#F3B2C0]" : "bg-[#FCE7EC] text-[#7A526A]"
-                          }`}
+                          className={`text-[10px] font-mono px-2 py-0.5 rounded-md ${isDarkMode ? "bg-[#E04D75]/15 text-[#F3B2C0]" : "bg-[#FCE7EC] text-[#7A526A]"
+                            }`}
                         >
                           {liveWordsStatus.filter((w) => w.status === "correct" || w.status === "revealed").length} / {liveWordsStatus.length}
                         </span>
@@ -1456,20 +1440,13 @@ export default function Home() {
                       error={error}
                       isDarkMode={isDarkMode}
                       realTimeText={experienceMode === "live" && !isLoading ? liveTranscript : ""}
-                      onCancel={cancelVerification}
-                      onRetry={() => {
-                        playTapSound();
-                        if (cancelVerification) cancelVerification();
-                        if (cancelRecording) cancelRecording();
-                      }}
-                      audioUrl={audioUrl}
                     />
                   </div>
                 )}
               </div>
 
               {/* ══ BOTTOM SECTION: INPUT BAR (Gemini-style, PINNED) ══════════ */}
-              <div className={`shrink-0 w-full z-20 pt-1 pb-1 ${(isLiveActive || hasEvaluation) ? "hidden md:block" : "block"}`}>
+              <div className="shrink-0 w-full z-20 pt-1 pb-1">
                 {/* Document Extraction Error Alert */}
                 {extractError && (
                   <div
@@ -1534,7 +1511,7 @@ export default function Home() {
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
-                  className={`w-full rounded-3xl overflow-hidden transition-all duration-300 relative backdrop-blur-2xl ${isDraggingOver
+                  className={`w-full rounded-2xl overflow-hidden transition-all duration-300 relative backdrop-blur-2xl ${isDraggingOver
                     ? isDarkMode
                       ? "ring-2 ring-[#E04D75] bg-[#E04D75]/10"
                       : "ring-2 ring-[#E04D75] bg-[#E04D75]/08"
@@ -1545,7 +1522,7 @@ export default function Home() {
                 >
                   {/* Dragging Overlay */}
                   {isDraggingOver && (
-                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#2C1A2E]/75 backdrop-blur-md border-2 border-dashed border-[#E04D75] rounded-3xl pointer-events-none fade-slide-up">
+                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#2C1A2E]/75 backdrop-blur-md border-2 border-dashed border-[#E04D75] rounded-2xl pointer-events-none fade-slide-up">
                       <span className="text-3xl mb-1">📄</span>
                       <span className="text-xs font-bold uppercase tracking-wider text-[#F3B2C0]">
                         Drop Word (.docx), PDF, TXT, or 1-2 Images here
@@ -1558,7 +1535,7 @@ export default function Home() {
 
                   {/* Extraction in progress overlay */}
                   {isExtracting && (
-                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#2C1A2E]/65 backdrop-blur-md rounded-3xl pointer-events-none fade-slide-up">
+                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#2C1A2E]/65 backdrop-blur-md rounded-2xl pointer-events-none fade-slide-up">
                       <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#2C1A2E]/90 border border-[#E04D75]/40 text-[#F3B2C0] text-xs font-bold shadow-xl">
                         <svg className="w-4 h-4 animate-spin text-[#E04D75]" fill="none" viewBox="0 0 24 24">
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
@@ -1580,13 +1557,12 @@ export default function Home() {
                       disabled={shouldHideText || isExtracting}
                       placeholder="Enter ground truth text to recite (up to 1,500 words), or tap '+' to upload Word, PDF, TXT, or 1-2 Images…"
                       rows={2}
-                      className={`w-full px-4 pt-3.5 pb-2 text-xs sm:text-sm leading-relaxed bg-transparent border-none outline-none resize-none transition-all placeholder-opacity-100 ${
-                        isLiveActive
+                      className={`w-full px-4 pt-3 pb-2 text-xs sm:text-sm leading-relaxed bg-transparent border-none outline-none resize-none transition-all placeholder-opacity-100 ${isLiveActive
                           ? "blur-2xl opacity-0 max-h-0 min-h-0 py-0 select-none pointer-events-none"
                           : shouldHideText
                             ? "blur-md select-none pointer-events-none"
                             : ""
-                      } ${isDarkMode ? "text-[#FCE7EC] placeholder-[#E04D75]/50" : "text-[#2C1A2E] placeholder-[#A88295]"}`}
+                        } ${isDarkMode ? "text-[#FCE7EC] placeholder-[#E04D75]/50" : "text-[#2C1A2E] placeholder-[#A88295]"}`}
                       style={{
                         minHeight: isLiveActive ? "0px" : "62px",
                         ...(isArabicReference ? { direction: "rtl", textAlign: "right" } : {}),
@@ -1597,11 +1573,10 @@ export default function Home() {
                     {isLiveActive ? (
                       <div className="py-2.5 px-3 flex items-center justify-between gap-2 flex-wrap fade-slide-up">
                         <span
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold tracking-wide shadow-xs ${
-                            isDarkMode
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold tracking-wide shadow-xs ${isDarkMode
                               ? "bg-[#2C1A2E]/95 text-[#F3B2C0] border border-[#E04D75]/40"
                               : "bg-white/95 text-[#E04D75] border border-[#F3BDCB]"
-                          }`}
+                            }`}
                         >
                           <span className="w-2 h-2 rounded-full bg-[#E04D75] animate-ping shrink-0" />
                           <span>{isArabicReference ? "🔒 التسميع غيباً — النص مخفي" : "🔒 Blind Recitation Active — Text Hidden"}</span>
@@ -1612,11 +1587,10 @@ export default function Home() {
                           type="button"
                           id="reveal-word-btn"
                           onClick={handleRequestReveal}
-                          className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer border ${
-                            isDarkMode
+                          className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer border ${isDarkMode
                               ? "bg-purple-950/80 hover:bg-purple-900 border-purple-500/50 text-purple-200 hover:text-white"
                               : "bg-purple-600 hover:bg-purple-700 border-purple-600 text-white shadow-purple-500/20"
-                          }`}
+                            }`}
                           title={isArabicReference ? "كشف الكلمة التالية بخصم 10% من الدرجة" : "Reveal next word (-10% score penalty)"}
                         >
                           <span>👁️</span>
@@ -1641,62 +1615,60 @@ export default function Home() {
                   </div>
 
                   {/* Bottom toolbar */}
-                  <div className={`flex flex-col sm:flex-row items-center sm:justify-between gap-2 px-3 sm:px-4 py-2 border-t backdrop-blur-md ${isDarkMode ? "border-[#E04D75]/[0.10]" : "border-[#F3BDCB]"}`}>
+                  <div className={`flex flex-col sm:flex-row items-center sm:justify-between gap-2 px-3 py-1.5 border-t backdrop-blur-md ${isDarkMode ? "border-[#E04D75]/[0.10]" : "border-[#F3BDCB]"}`}>
                     {/* LEFT / ROW 1: Circular Modern '+' Upload Icon + Instant Camera Snap + Mode Toggle + Word Counter */}
-                    <div className="flex items-center justify-between sm:justify-start gap-2 flex-wrap w-full sm:w-auto">
-                      <div className="flex items-center gap-1.5">
-                        {/* MODERN CIRCULAR '+' UPLOAD BUTTON */}
-                        <Tooltip text="Upload Word, PDF, or image" position="top">
-                          <button
-                            id="modern-upload-plus-btn"
-                            type="button"
-                            disabled={shouldHideText || isExtracting}
-                            onClick={() => setShowUploadModal(true)}
-                            aria-label="Upload Documents"
-                            className={`w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-all duration-300 border active:scale-95 cursor-pointer touch-manipulation ${shouldHideText || isExtracting
-                              ? "opacity-40 cursor-not-allowed border-[#E04D75]/[0.10]"
-                              : isDarkMode
-                                ? "bg-[#E04D75]/15 hover:bg-[#E04D75]/30 text-[#F3B2C0] border-[#E04D75]/40 hover:border-[#E04D75] shadow-[0_0_12px_rgba(224,77,117,0.20)]"
-                                : "bg-[#FCE7EC] hover:bg-[#F3BDCB] text-[#E04D75] border-[#F3BDCB]"
-                              }`}
+                    <div className="flex items-center justify-center sm:justify-start gap-1.5 flex-wrap w-full sm:w-auto">
+                      {/* MODERN CIRCULAR '+' UPLOAD BUTTON */}
+                      <Tooltip text="Upload Word, PDF, or image" position="top">
+                        <button
+                          id="modern-upload-plus-btn"
+                          type="button"
+                          disabled={shouldHideText || isExtracting}
+                          onClick={() => setShowUploadModal(true)}
+                          aria-label="Upload Documents"
+                          className={`w-7 h-7 rounded-full flex items-center justify-center transition-all duration-300 border active:scale-90 cursor-pointer ${shouldHideText || isExtracting
+                            ? "opacity-40 cursor-not-allowed border-[#E04D75]/[0.10]"
+                            : isDarkMode
+                              ? "bg-[#E04D75]/15 hover:bg-[#E04D75]/30 text-[#F3B2C0] border-[#E04D75]/40 hover:border-[#E04D75] hover:scale-105 shadow-[0_0_12px_rgba(224,77,117,0.20)]"
+                              : "bg-[#FCE7EC] hover:bg-[#F3BDCB] text-[#E04D75] border-[#F3BDCB] hover:scale-105"
+                            }`}
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            strokeWidth={2.5}
+                            stroke="currentColor"
+                            className="w-3.5 h-3.5"
                           >
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              fill="none"
-                              viewBox="0 0 24 24"
-                              strokeWidth={2.5}
-                              stroke="currentColor"
-                              className="w-4 h-4 sm:w-3.5 sm:h-3.5"
-                            >
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                            </svg>
-                          </button>
-                        </Tooltip>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                          </svg>
+                        </button>
+                      </Tooltip>
 
-                        {/* INSTANT CAMERA CAPTURE BUTTON */}
-                        <Tooltip text="Snap photo of study notes" position="top">
-                          <button
-                            id="instant-camera-btn"
-                            type="button"
-                            disabled={shouldHideText || isExtracting}
-                            onClick={() => setShowCameraModal(true)}
-                            aria-label="Snap photo directly with device camera"
-                            className={`w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-all duration-300 border active:scale-95 cursor-pointer touch-manipulation ${shouldHideText || isExtracting
-                              ? "opacity-40 cursor-not-allowed border-[#E04D75]/[0.10]"
-                              : isDarkMode
-                                ? "bg-[#E04D75]/15 hover:bg-[#E04D75]/30 text-[#F3B2C0] border-[#E04D75]/40 hover:border-[#E04D75] shadow-[0_0_12px_rgba(224,77,117,0.20)]"
-                                : "bg-[#FCE7EC] hover:bg-[#F3BDCB] text-[#E04D75] border-[#F3BDCB]"
-                              }`}
-                          >
-                            <Camera className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                          </button>
-                        </Tooltip>
-                      </div>
+                      {/* INSTANT CAMERA CAPTURE BUTTON */}
+                      <Tooltip text="Snap photo of study notes" position="top">
+                        <button
+                          id="instant-camera-btn"
+                          type="button"
+                          disabled={shouldHideText || isExtracting}
+                          onClick={() => setShowCameraModal(true)}
+                          aria-label="Snap photo directly with device camera"
+                          className={`w-7 h-7 rounded-full flex items-center justify-center transition-all duration-300 border active:scale-90 cursor-pointer ${shouldHideText || isExtracting
+                            ? "opacity-40 cursor-not-allowed border-[#E04D75]/[0.10]"
+                            : isDarkMode
+                              ? "bg-[#E04D75]/15 hover:bg-[#E04D75]/30 text-[#F3B2C0] border-[#E04D75]/40 hover:border-[#E04D75] hover:scale-105 shadow-[0_0_12px_rgba(224,77,117,0.20)]"
+                              : "bg-[#FCE7EC] hover:bg-[#F3BDCB] text-[#E04D75] border-[#F3BDCB] hover:scale-105"
+                            }`}
+                        >
+                          <Camera className="w-3.5 h-3.5" />
+                        </button>
+                      </Tooltip>
 
                       {/* Strict / Semantic / Smart AI — 3-option segmented control */}
                       <div
                         id="tour-step-rigor-modes"
-                        className={`flex items-center gap-0.5 p-1 rounded-xl border text-xs sm:text-[10px] ${isDarkMode
+                        className={`flex items-center gap-0.5 p-0.5 rounded-lg border text-[10px] ${isDarkMode
                           ? "bg-[#E04D75]/[0.05] border-[#E04D75]/[0.10]"
                           : "bg-[#F9E0E7] border-[#F3BDCB]"
                           }`}
@@ -1707,7 +1679,7 @@ export default function Home() {
                             id="rigor-strict-btn"
                             disabled={shouldHideText || isExtracting}
                             onClick={() => setEvaluationMode("strict")}
-                            className={`min-h-[38px] sm:min-h-[26px] px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-xs sm:text-[11px] font-semibold transition-all duration-200 active:scale-95 touch-manipulation ${evaluationMode === "strict"
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all duration-200 ${evaluationMode === "strict"
                               ? isDarkMode
                                 ? "bg-[#E04D75]/20 text-[#F3B2C0]"
                                 : "bg-[#E04D75] text-white shadow-sm"
@@ -1729,7 +1701,7 @@ export default function Home() {
                             id="rigor-semantic-btn"
                             disabled={shouldHideText || isExtracting}
                             onClick={() => setEvaluationMode("semantic")}
-                            className={`min-h-[38px] sm:min-h-[26px] px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-xs sm:text-[11px] font-semibold transition-all duration-200 active:scale-95 touch-manipulation ${evaluationMode === "semantic"
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all duration-200 ${evaluationMode === "semantic"
                               ? isDarkMode
                                 ? "bg-[#E04D75]/20 text-[#F3B2C0]"
                                 : "bg-[#E04D75] text-white shadow-sm"
@@ -1747,12 +1719,12 @@ export default function Home() {
 
                         {/* ✨ Smart AI — Hidden in Live Mode */}
                         {experienceMode !== "live" && (
-                          <Tooltip text="Analysis for whole passage concept" position="top">
+                          <Tooltip text="Analysis for whole passage'concept" position="top">
                             <button
                               id="rigor-smart-btn"
                               disabled={shouldHideText || isExtracting}
                               onClick={() => setEvaluationMode("smart")}
-                              className={`min-h-[38px] sm:min-h-[26px] px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-xs sm:text-[11px] font-semibold transition-all duration-200 active:scale-95 touch-manipulation flex items-center gap-1 ${evaluationMode === "smart"
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all duration-200 flex items-center gap-1 ${evaluationMode === "smart"
                                 ? isDarkMode
                                   ? "bg-[#8A245C]/30 text-[#F3B2C0] ring-1 ring-[#E04D75]/40"
                                   : "bg-[#E04D75] text-white shadow-sm"
@@ -1773,7 +1745,7 @@ export default function Home() {
                       {/* Live Word Count Indicator */}
                       {referenceText.trim() && !audioUrl && recordingStatus === "idle" && (
                         <span
-                          className={`text-[10px] font-mono font-semibold flex-shrink-0 px-2.5 py-1 rounded-lg border ${isWordCapExceeded
+                          className={`text-[10px] font-mono font-semibold flex-shrink-0 px-2 py-0.5 rounded-md border ${isWordCapExceeded
                             ? "bg-[#E04D75]/15 text-[#E04D75] border-[#E04D75]/30"
                             : isDarkMode
                               ? "bg-[#E04D75]/[0.06] text-[#F3B2C0]/70 border-[#E04D75]/[0.10]"
@@ -1785,8 +1757,8 @@ export default function Home() {
                       )}
                     </div>
 
-                    {/* RIGHT / ROW 2: Desktop Audio Recording / Playback Engine (Hidden on Mobile < md) */}
-                    <div className="hidden md:flex items-center justify-end gap-2 shrink-0">
+                    {/* RIGHT / ROW 2: Audio Recording / Playback Engine (Prominently Centered on Mobile) */}
+                    <div className="flex items-center justify-center sm:justify-end gap-2 shrink-0 w-full sm:w-auto">
                       {experienceMode === "batch" ? (
                         <>
                           {/* STATE 1: Actively Recording */}
@@ -1856,9 +1828,26 @@ export default function Home() {
                             </div>
                           ) : recordingStatus === "recorded" && audioUrl ? (
                             /* STATE 2: Recorded Audio Player */
+                            /* STATE 2: Recorded Audio Player */
                             <div className={`flex items-center justify-between w-80 fade-slide-up rounded-full px-3 py-1.5 ${isDarkMode ? "bg-[#E04D75]/[0.07]" : "bg-[#FCE7EC]"}`}>
-                              <button 
-                                onClick={togglePlayback} 
+                              <audio
+                                ref={audioRef}
+                                src={audioUrl}
+                                preload="metadata"
+                                playsInline
+                                onTimeUpdate={handleTimeUpdate}
+                                onEnded={handleAudioEnd}
+                                onLoadedMetadata={(e) => {
+                                  const d = e.target.duration;
+                                  if (d && isFinite(d)) {
+                                    setDuration(d);
+                                  }
+                                }}
+                                className="hidden"
+                              />
+
+                              <button
+                                onClick={togglePlayback}
                                 type="button"
                                 className={`p-1.5 rounded-full ${isDarkMode ? "text-[#F3B2C0] bg-[#E04D75]/20" : "text-white bg-[#E04D75]"}`}
                               >
@@ -1900,6 +1889,7 @@ export default function Home() {
 
                               {/* Action Buttons */}
                               <div className="flex items-center gap-1 border-l pl-2 ml-1 border-[#F3BDCB]">
+                                {/* Trash: Discards audio and resets state */}
                                 <button
                                   disabled={isLoading}
                                   onClick={cancelRecording}
@@ -1912,6 +1902,7 @@ export default function Home() {
                                 </button>
 
                                 {!isSubmitted ? (
+                                  /* BEFORE SUBMIT: Checkmark Submit Button */
                                   <button
                                     disabled={isLoading}
                                     onClick={submitRecording}
@@ -1921,7 +1912,7 @@ export default function Home() {
                                     <span className="w-7 h-7 flex items-center justify-center rounded-full hover:scale-105 active:scale-95 transition-all text-white bg-[#E04D75] border border-[#E04D75]">
                                       {isLoading ? (
                                         <svg className="w-3.5 h-3.5 animate-spin text-white" fill="none" viewBox="0 0 24 24">
-                                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
+                                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth={3} />
                                           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                                         </svg>
                                       ) : (
@@ -1932,6 +1923,7 @@ export default function Home() {
                                     </span>
                                   </button>
                                 ) : (
+                                  /* AFTER SUBMIT: One-Tap Re-Record Mic */
                                   <button
                                     disabled={isLoading}
                                     onClick={startRecording}
@@ -1973,7 +1965,7 @@ export default function Home() {
                               >
                                 {isLoading ? (
                                   <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
+                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth={3} />
                                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                                   </svg>
                                 ) : (
@@ -2063,259 +2055,6 @@ export default function Home() {
           )}
         </div>
       </main>
-
-      {/* ── PERSISTENT AUDIO ELEMENT FOR AUDIO PLAYER SYNC ── */}
-      {audioUrl && (
-        <audio 
-          ref={audioRef} 
-          src={audioUrl} 
-          preload="metadata"
-          playsInline
-          onTimeUpdate={handleTimeUpdate} 
-          onEnded={handleAudioEnd} 
-          onLoadedMetadata={(e) => {
-            const d = e.target.duration;
-            if (d && isFinite(d)) {
-              setDuration(d);
-            }
-          }} 
-          className="hidden" 
-        />
-      )}
-
-      {/* ── MOBILE FIXED BOTTOM DOCKS (Thumb Zone < md) ── */}
-
-      {/* SCREEN 2: ACTIVE LIVE RECITATION DOCK */}
-      {experienceMode === "live" && isLiveActive && (
-        <div className="block md:hidden fixed bottom-0 left-0 right-0 z-40 pb-[max(16px,env(safe-area-inset-bottom,16px))] pt-2.5 px-4 backdrop-blur-2xl border-t bg-white/95 dark:bg-[#1A0D14]/95 border-[#F3BDCB] dark:border-[#E04D75]/30 shadow-2xl animate-in fade-in slide-in-from-bottom-2">
-          {/* Subtle shield indicator */}
-          <div className="flex items-center justify-center gap-1.5 mb-2.5 select-none">
-            <span className="w-2 h-2 rounded-full bg-[#E04D75] animate-ping" />
-            <span className="text-xs font-semibold tracking-wide text-[#E04D75] dark:text-[#F3B2C0]">
-              {isArabicReference ? "🔒 وضع التسميع الأعمى — النص مخفي" : "🔒 Blind Recitation Active — Text Hidden"}
-            </span>
-          </div>
-
-          {/* Two-column split actions in thumb zone */}
-          <div className="grid grid-cols-2 gap-3 w-full">
-            {/* Left: Secondary outline button "👁️ Reveal Word (-10%)" */}
-            <button
-              type="button"
-              id="mobile-reveal-word-btn"
-              onClick={handleRequestReveal}
-              className={`min-h-[48px] px-3 py-2.5 rounded-2xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 border shadow-sm touch-manipulation cursor-pointer ${
-                isDarkMode
-                  ? "bg-purple-950/70 hover:bg-purple-900 border-purple-500/50 text-purple-200"
-                  : "bg-white hover:bg-purple-50 border-purple-300 text-purple-700 shadow-purple-500/10"
-              }`}
-              title={isArabicReference ? "كشف الكلمة التالية بخصم 10% من الدرجة" : "Reveal next word (-10% score penalty)"}
-            >
-              <span className="text-base">👁️</span>
-              <span>{isArabicReference ? "كشف كلمة (-10%)" : "Reveal Word (-10%)"}</span>
-            </button>
-
-            {/* Right: Bold, prominent danger button "🛑 STOP" */}
-            <button
-              type="button"
-              id="mobile-stop-live-btn"
-              onClick={handleToggleLiveAssistant}
-              className="min-h-[48px] px-3 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider text-white bg-rose-600 hover:bg-rose-700 active:scale-95 transition-all shadow-md flex items-center justify-center gap-1.5 border border-rose-500 touch-manipulation cursor-pointer"
-            >
-              <span className="text-base">🛑</span>
-              <span>{isArabicReference ? "إنهاء التسميع" : "STOP"}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* SCREEN 1: SETUP & REFERENCE DOCK (Batch Recording & Live Launch) */}
-      {!isLiveActive && !hasEvaluation && experienceMode !== "practice" && (
-        <div className="block md:hidden fixed bottom-0 left-0 right-0 z-40 pb-[max(16px,env(safe-area-inset-bottom,16px))] pt-2.5 px-4 backdrop-blur-2xl border-t bg-white/95 dark:bg-[#1A0D14]/95 border-[#F3BDCB] dark:border-[#E04D75]/30 shadow-2xl animate-in fade-in slide-in-from-bottom-2">
-          {experienceMode === "batch" ? (
-            <>
-              {recordingStatus === "idle" ? (
-                /* FLOATING PRIMARY CTA: RECORD RECITATION */
-                <button
-                  id="mobile-start-recording-btn"
-                  type="button"
-                  disabled={!referenceText.trim() || isLoading}
-                  onClick={startRecording}
-                  className={`w-full min-h-[50px] py-3 px-5 rounded-2xl font-bold text-sm tracking-wide transition-all active:scale-95 flex items-center justify-center gap-2 shadow-lg touch-manipulation cursor-pointer ${
-                    !referenceText.trim() || isLoading
-                      ? isDarkMode
-                        ? "bg-[#E04D75]/10 text-[#E04D75]/30 border border-[#E04D75]/20 cursor-not-allowed"
-                        : "bg-[#F3BDCB]/40 text-[#E04D75]/40 border border-[#F3BDCB] cursor-not-allowed"
-                      : "bg-gradient-to-r from-[#E04D75] to-[#C83B61] text-white shadow-[#E04D75]/25 border border-[#E04D75]"
-                  }`}
-                >
-                  {isLoading ? (
-                    <svg className="w-5 h-5 animate-spin text-white" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                  ) : (
-                    <>
-                      <Mic className="w-5 h-5 shrink-0" />
-                      <span>{isArabicReference ? "ابدأ التسميع • RECORD RECITATION" : "RECORD RECITATION • ابدأ التسميع"}</span>
-                    </>
-                  )}
-                </button>
-              ) : recordingStatus === "recording" || recordingStatus === "paused" ? (
-                /* MOBILE RECORDING BAR (Timer + Waveform + Controls) */
-                <div className="flex items-center justify-between gap-2.5 w-full">
-                  <span className={`text-xs font-mono font-bold shrink-0 w-11 ${isDarkMode ? "text-[#D9BDCB]" : "text-[#2C1A2E]"}`}>
-                    {formatTime(recordTime)}
-                  </span>
-
-                  {/* Dynamic Waveform */}
-                  <div className="flex-1 h-6 flex items-center overflow-hidden">
-                    <AudioVisualizer
-                      stream={batchAudioStream}
-                      isActive={recordingStatus === "recording" || recordingStatus === "paused"}
-                      isPaused={recordingStatus === "paused"}
-                      isDarkMode={isDarkMode}
-                      height={22}
-                      barCount={18}
-                      minBarHeight={2.5}
-                      showStatusCue={false}
-                    />
-                  </div>
-
-                  {/* Touch-Friendly Action Buttons */}
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {/* Discard */}
-                    <button
-                      type="button"
-                      onClick={cancelDirectly}
-                      className="w-11 h-11 rounded-full flex items-center justify-center bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 active:scale-95 transition-all touch-manipulation"
-                      title="Discard Recording"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-
-                    {/* Pause / Resume */}
-                    {recordingStatus === "recording" ? (
-                      <button
-                        type="button"
-                        onClick={pauseRecording}
-                        className="w-11 h-11 rounded-full flex items-center justify-center bg-amber-500/15 text-amber-500 hover:bg-amber-500/25 active:scale-95 transition-all touch-manipulation"
-                        title="Pause"
-                      >
-                        <Pause className="w-4 h-4" />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={resumeRecording}
-                        className="w-11 h-11 rounded-full flex items-center justify-center bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/25 active:scale-95 transition-all touch-manipulation"
-                        title="Resume"
-                      >
-                        <Play className="w-4 h-4 fill-current ml-0.5" />
-                      </button>
-                    )}
-
-                    {/* Stop & Submit Direct */}
-                    <button
-                      type="button"
-                      disabled={isLoading}
-                      onClick={submitDirectly}
-                      className="w-11 h-11 rounded-full flex items-center justify-center bg-[#E04D75] text-white hover:bg-[#C83B61] active:scale-95 transition-all shadow-md touch-manipulation disabled:opacity-50"
-                      title="Submit Directly"
-                    >
-                      <Check className="w-5 h-5 stroke-[2.5]" />
-                    </button>
-                  </div>
-                </div>
-              ) : recordingStatus === "recorded" && audioUrl ? (
-                /* MOBILE RECORDED AUDIO REVIEW PLAYER */
-                <div className="flex items-center justify-between gap-2.5 w-full">
-                  <button
-                    type="button"
-                    onClick={togglePlayback}
-                    className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 active:scale-95 transition-all touch-manipulation ${
-                      isDarkMode ? "bg-[#E04D75]/25 text-[#F3B2C0]" : "bg-[#E04D75] text-white"
-                    }`}
-                  >
-                    {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
-                  </button>
-
-                  {/* Waveform Progress Scrub Bars */}
-                  <div className="flex-1 h-3 flex items-center justify-between gap-0.5 px-1">
-                    {waveformHeights.current.slice(0, 20).map((h, i) => {
-                      const fillPercentage = (i / 20) * 100;
-                      const isPlayed = playbackProgress > fillPercentage;
-                      return (
-                        <div
-                          key={i}
-                          className={`flex-1 rounded-full transition-colors duration-100 ${
-                            isPlayed ? "bg-[#E04D75]" : isDarkMode ? "bg-[#E04D75]/25" : "bg-[#F3BDCB]"
-                          }`}
-                          style={{ height: `${Math.max(4, (h / 100) * 16)}px` }}
-                        />
-                      );
-                    })}
-                  </div>
-
-                  <span className={`text-[11px] font-mono shrink-0 ${isDarkMode ? "text-[#F3B2C0]/70" : "text-[#E04D75]"}`}>
-                    {isPlaying ? formatTime(audioRef.current?.currentTime || 0) : formatTime(recordTime || 0)}
-                  </span>
-
-                  {/* Speed toggle */}
-                  <button
-                    type="button"
-                    onClick={cyclePlaybackSpeed}
-                    className={`min-h-[38px] px-2 py-1 rounded-lg text-xs font-bold shrink-0 ${
-                      isDarkMode ? "bg-[#2C1A2E] text-[#F3B2C0] border border-[#E04D75]/30" : "bg-[#E04D75]/10 text-[#E04D75]"
-                    }`}
-                  >
-                    {playbackSpeed}x
-                  </button>
-
-                  {/* Trash button */}
-                  <button
-                    type="button"
-                    disabled={isLoading}
-                    onClick={cancelRecording}
-                    className="w-10 h-10 rounded-full flex items-center justify-center text-rose-500 hover:bg-rose-500/10 active:scale-95 transition-all touch-manipulation"
-                    title="Delete Audio"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-
-                  {/* Submit button */}
-                  <button
-                    type="button"
-                    disabled={isLoading}
-                    onClick={submitRecording}
-                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#E04D75] hover:bg-[#C83B61] text-white font-bold text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition-all touch-manipulation disabled:opacity-50"
-                  >
-                    <Check className="w-4 h-4 stroke-[2.5]" />
-                    <span>{isArabicReference ? "تقييم" : "Submit"}</span>
-                  </button>
-                </div>
-              ) : null}
-            </>
-          ) : (
-            /* LIVE MODE PRIMARY CTA: GO LIVE */
-            <button
-              id="mobile-go-live-btn"
-              type="button"
-              disabled={isAssistantLocked}
-              onClick={handleToggleLiveAssistant}
-              className={`w-full min-h-[50px] py-3 px-5 rounded-2xl font-bold text-sm tracking-wide transition-all active:scale-95 flex items-center justify-center gap-2 shadow-lg touch-manipulation cursor-pointer ${
-                isAssistantLocked
-                  ? isDarkMode
-                    ? "bg-[#E04D75]/10 text-[#E04D75]/30 border border-[#E04D75]/20 cursor-not-allowed"
-                    : "bg-[#F3BDCB]/40 text-[#E04D75]/40 border border-[#F3BDCB] cursor-not-allowed"
-                  : "bg-gradient-to-r from-[#E04D75] to-[#C83B61] text-white shadow-[#E04D75]/25 border border-[#E04D75]"
-              }`}
-            >
-              <Radio className="w-5 h-5 shrink-0 animate-pulse" />
-              <span>{isArabicReference ? "ابدأ التسميع المباشر • GO LIVE" : "GO LIVE • ابدأ التسميع المباشر"}</span>
-            </button>
-          )}
-        </div>
-      )}
 
       {/* ── MODERN GLASSMORPHISM UPLOAD MODAL (BLURRED DIALOG) ── */}
       {showUploadModal && (

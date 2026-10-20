@@ -14,15 +14,6 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const viewport = {
-  width: "device-width",
-  initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
-  viewportFit: "cover",
-  themeColor: "#FFF5F6",
-};
-
 export const metadata = {
   title: "Aura Recite - Memorize & Recite Orally with AI",
   description: "AI-powered recitation evaluation. Test your memorization accuracy with real-time word-by-word analysis.",
@@ -46,7 +37,7 @@ export default function RootLayout({ children }) {
           src="https://tally.so/widgets/embed.js"
           strategy="afterInteractive"
         />
-      <Analytics />
+        <Analytics />
       </body>
     </html>
   );

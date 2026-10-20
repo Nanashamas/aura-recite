@@ -3,11 +3,16 @@
 /* ── Pink October Design Token Root ───────────────────────────────────── */
 :root {
   /* Light mode */
-  --primary:       #E04D75;   /* Vibrant Pink */
-  --secondary:     #F3B2C0;   /* Soft Powder Blush */
-  --background:    #FCE7EC;   /* Pearl Rose Cream */
-  --foreground:    #2C1A2E;   /* Deep Plum Espresso */
-  --border:        #F3BDCB;   /* Muted Dust Rose */
+  --primary: #E04D75;
+  /* Vibrant Pink */
+  --secondary: #F3B2C0;
+  /* Soft Powder Blush */
+  --background: #FCE7EC;
+  /* Pearl Rose Cream */
+  --foreground: #2C1A2E;
+  /* Deep Plum Espresso */
+  --border: #F3BDCB;
+  /* Muted Dust Rose */
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -75,13 +80,16 @@ body {
 }
 
 @keyframes orbFloat {
+
   0%,
   100% {
     transform: translate(0, 0) scale(1);
   }
+
   33% {
     transform: translate(30px, -40px) scale(1.05);
   }
+
   66% {
     transform: translate(-20px, 30px) scale(0.97);
   }
@@ -89,20 +97,25 @@ body {
 
 /* ── Glassmorphism Cards — Pink October ───────────────────────────────── */
 .glass-card {
-  background: rgba(26, 13, 20, 0.65);           /* Deep plum-rose tint */
+  background: rgba(26, 13, 20, 0.65);
+  /* Deep plum-rose tint */
   backdrop-filter: blur(24px) saturate(160%);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
-  border: 1px solid rgba(224, 77, 117, 0.10);   /* Vibrant Pink rim */
+  border: 1px solid rgba(224, 77, 117, 0.10);
+  /* Vibrant Pink rim */
   box-shadow:
-    0 8px 60px rgba(44, 26, 46, 0.55),          /* Deep plum shadow */
-    inset 0 1px 0 rgba(243, 178, 192, 0.06);    /* Soft blush top sheen */
+    0 8px 60px rgba(44, 26, 46, 0.55),
+    /* Deep plum shadow */
+    inset 0 1px 0 rgba(243, 178, 192, 0.06);
+  /* Soft blush top sheen */
 }
 
 .glass-card-light {
   background: #FFFFFF;
   backdrop-filter: blur(24px) saturate(160%);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
-  border: 1px solid rgba(243, 189, 203, 0.55);  /* Muted Dust Rose */
+  border: 1px solid rgba(243, 189, 203, 0.55);
+  /* Muted Dust Rose */
   box-shadow: 0 8px 40px rgba(224, 77, 117, 0.08);
 }
 
@@ -137,21 +150,25 @@ body {
   border-color: #E04D75;
   box-shadow: 0 0 0 3px rgba(224, 77, 117, 0.15);
 }
+
 /* ── Shimmer Text — Pink October gradient ─────────────────────────────── */
 @keyframes shimmer {
-  0%   { background-position: -200% center; }
-  100% { background-position:  200% center; }
+  0% {
+    background-position: -200% center;
+  }
+
+  100% {
+    background-position: 200% center;
+  }
 }
 
 .shimmer-text {
-  background: linear-gradient(
-    90deg,
-    #F3B2C0,
-    #E04D75,
-    #8A245C,
-    #E04D75,
-    #F3B2C0
-  );
+  background: linear-gradient(90deg,
+      #F3B2C0,
+      #E04D75,
+      #8A245C,
+      #E04D75,
+      #F3B2C0);
   background-size: 200% auto;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -161,9 +178,15 @@ body {
 
 /* ── Waveform Bars — Pink October ─────────────────────────────────────── */
 @keyframes waveBar {
+
   0%,
-  100% { height: 6px; }
-  50%  { height: 22px; }
+  100% {
+    height: 6px;
+  }
+
+  50% {
+    height: 22px;
+  }
 }
 
 .wave-bar {
@@ -179,6 +202,7 @@ body {
     opacity: 0;
     transform: translateY(12px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -191,9 +215,17 @@ body {
 
 /* ── Mic Pulse Ring — Pink October ────────────────────────────────────── */
 @keyframes micPulse {
-  0%   { box-shadow: 0 0 0 0   rgba(224, 77, 117, 0.45); }
-  70%  { box-shadow: 0 0 0 12px rgba(224, 77, 117, 0); }
-  100% { box-shadow: 0 0 0 0   rgba(224, 77, 117, 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(224, 77, 117, 0.45);
+  }
+
+  70% {
+    box-shadow: 0 0 0 12px rgba(224, 77, 117, 0);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(224, 77, 117, 0);
+  }
 }
 
 .mic-pulse {
@@ -234,8 +266,13 @@ body {
 
 /* ── Live Progress Bar — Pink October ────────────────────────────────── */
 @keyframes liveProgress {
-  0%   { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 .live-progress-bar {
@@ -247,23 +284,30 @@ body {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(224, 77, 117, 0.60),
-    transparent
-  );
+  background: linear-gradient(90deg,
+      transparent,
+      rgba(224, 77, 117, 0.60),
+      transparent);
   animation: liveProgress 1.8s ease-in-out infinite;
 }
 
 /* ── Shake animation (incorrect word chips) ───────────────────────────── */
 @keyframes shake {
+
   0%,
-  100% { transform: translateX(0); }
+  100% {
+    transform: translateX(0);
+  }
+
   20%,
-  60%  { transform: translateX(-6px) rotate(-1deg); }
+  60% {
+    transform: translateX(-6px) rotate(-1deg);
+  }
+
   40%,
-  80%  { transform: translateX(6px)  rotate(1deg); }
+  80% {
+    transform: translateX(6px) rotate(1deg);
+  }
 }
 
 .shake {
@@ -272,9 +316,19 @@ body {
 
 /* ── Chip Pop animation ───────────────────────────────────────────────── */
 @keyframes chipPop {
-  0%   { transform: scale(0.85); opacity: 0; }
-  70%  { transform: scale(1.05); }
-  100% { transform: scale(1);    opacity: 1; }
+  0% {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+
+  70% {
+    transform: scale(1.05);
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 
 .chip-pop {
@@ -283,40 +337,47 @@ body {
 
 /* ── Sparkle dots (ScoreSummaryCard Tier 2) ───────────────────────────── */
 @keyframes sparkle {
-  0%   { opacity: 0;   transform: translateY(0)   scale(0.6); }
-  30%  { opacity: 0.9; transform: translateY(-8px)  scale(1); }
-  60%  { opacity: 0.6; transform: translateY(-16px) scale(0.8); }
-  100% { opacity: 0;   transform: translateY(-24px) scale(0.4); }
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+
+  30% {
+    opacity: 0.9;
+    transform: translateY(-8px) scale(1);
+  }
+
+  60% {
+    opacity: 0.6;
+    transform: translateY(-16px) scale(0.8);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-24px) scale(0.4);
+  }
 }
 
 /* ── Ring Pulse (Tier 3/4 score ring) — Pink October ─────────────────── */
 @keyframes ringPulse {
+
   0%,
-  100% { filter: drop-shadow(0 0 0px transparent); }
-  50%  { filter: drop-shadow(0 0 8px rgba(224, 77, 117, 0.55)); }
+  100% {
+    filter: drop-shadow(0 0 0px transparent);
+  }
+
+  50% {
+    filter: drop-shadow(0 0 8px rgba(224, 77, 117, 0.55));
+  }
 }
 
 /* ── Mobile / Touch Tooltip Suppression ──────────────────────────────── */
-@media (hover: none), (pointer: coarse) {
+@media (hover: none),
+(pointer: coarse) {
   [role="tooltip"] {
     display: none !important;
     opacity: 0 !important;
     visibility: hidden !important;
     pointer-events: none !important;
   }
-}
-
-/* ── Mobile Native App Ergonomics & Safe Areas ── */
-.safe-area-top {
-  padding-top: max(12px, env(safe-area-inset-top, 12px));
-}
-
-.safe-area-bottom {
-  padding-bottom: max(16px, env(safe-area-inset-bottom, 16px));
-}
-
-.mobile-app-shell {
-  height: 100vh;
-  height: 100dvh;
-  overscroll-behavior-y: none;
 }
