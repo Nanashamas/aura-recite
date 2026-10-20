@@ -102,26 +102,42 @@ export function computeLiveWordStatus(rawRefWords = [], spokenText = "", existin
     const spokenTokens = tokenizeForMatch(spokenText);
     let spokenIdx = 0;
 
+    const isMatch = (ref, spoken) => {
+      if (!ref || !spoken) return false;
+      if (ref === spoken) return true;
+      if (ref.startsWith("ال") && ref.slice(2) === spoken) return true;
+      if (spoken.startsWith("ال") && spoken.slice(2) === ref) return true;
+      return false;
+    };
+
     return rawRefWords.map((displayWord, refIdx) => {
-      // Preserve words that were revealed or hinted via assistant buttons or overridden by user
       const prevItem = existingStatuses && existingStatuses[refIdx];
+      const normRef = normalizeWordForMatch(displayWord);
+
+      // 1. Preserve words revealed via assistant, hinted, or overridden
       if (prevItem?.status === "revealed" || prevItem?.status === "hinted" || prevItem?.overridden) {
+        if (spokenIdx < spokenTokens.length && isMatch(normRef, spokenTokens[spokenIdx])) {
+          spokenIdx++;
+        }
         return prevItem;
       }
 
-      const normRef = normalizeWordForMatch(displayWord);
+      // 2. Preserve words already correctly matched in previous frames (never un-reveal on speech pauses or engine restarts)
+      if (prevItem?.status === "correct") {
+        if (spokenIdx < spokenTokens.length && isMatch(normRef, spokenTokens[spokenIdx])) {
+          spokenIdx++;
+        } else if (spokenIdx + 1 < spokenTokens.length && isMatch(normRef, spokenTokens[spokenIdx + 1])) {
+          spokenIdx += 2;
+        }
+        return prevItem;
+      }
 
-      // If there are spoken tokens available to match against
+      // 3. Match against spoken stream
       if (spokenIdx < spokenTokens.length) {
         const normSpoken = spokenTokens[spokenIdx];
 
-        // Match check: exact normalized match or Arabic definite article (ال) tolerance
-        const isDirectMatch =
-          normRef === normSpoken ||
-          (normRef.startsWith("ال") && normRef.slice(2) === normSpoken) ||
-          (normSpoken.startsWith("ال") && normSpoken.slice(2) === normRef);
-
-        if (isDirectMatch) {
+        // Direct match check
+        if (isMatch(normRef, normSpoken)) {
           spokenIdx++;
           return {
             word: displayWord,
@@ -130,21 +146,47 @@ export function computeLiveWordStatus(rawRefWords = [], spokenText = "", existin
           };
         }
 
-        // Lookahead 1 spoken token to tolerate brief filler sounds or stutter
-        const nextSpoken = spokenTokens[spokenIdx + 1];
-        const isNextMatch =
-          nextSpoken &&
-          (normRef === nextSpoken ||
-            (normRef.startsWith("ال") && normRef.slice(2) === nextSpoken) ||
-            (nextSpoken.startsWith("ال") && nextSpoken.slice(2) === normRef));
-
-        if (isNextMatch) {
+        // Lookahead 1 spoken token to tolerate filler sounds / stutter
+        if (spokenIdx + 1 < spokenTokens.length && isMatch(normRef, spokenTokens[spokenIdx + 1])) {
+          const matchedSpoken = spokenTokens[spokenIdx + 1];
           spokenIdx += 2;
           return {
             word: displayWord,
             status: "correct",
-            spoken: nextSpoken,
+            spoken: matchedSpoken,
           };
+        }
+
+        // Lookahead 2 spoken tokens
+        if (spokenIdx + 2 < spokenTokens.length && isMatch(normRef, spokenTokens[spokenIdx + 2])) {
+          const matchedSpoken = spokenTokens[spokenIdx + 2];
+          spokenIdx += 3;
+          return {
+            word: displayWord,
+            status: "correct",
+            spoken: matchedSpoken,
+          };
+        }
+
+        // If this token is the trailing token of the live stream, it is actively being spoken (interim),
+        // so hold in pending state rather than prematurely marking misheard/substituted
+        if (spokenIdx === spokenTokens.length - 1) {
+          return {
+            word: displayWord,
+            status: "pending",
+          };
+        }
+
+        // Check if student skipped current reference word and pronounced the next reference word
+        if (refIdx + 1 < rawRefWords.length) {
+          const nextNormRef = normalizeWordForMatch(rawRefWords[refIdx + 1]);
+          if (isMatch(nextNormRef, normSpoken)) {
+            // Leave current word pending without consuming normSpoken so next word matches it
+            return {
+              word: displayWord,
+              status: "pending",
+            };
+          }
         }
 
         // Word pronounced differently (substituted)

@@ -72,6 +72,26 @@ export default function Home() {
   const referenceTextRef = useRef(referenceText);
   const liveWordsStatusRef = useRef(liveWordsStatus);
 
+  // Diagnostic toast & mobile engine refs
+  const [toast, setToast] = useState(null); // { message, type: "error" | "warning" | "info" | "success" }
+  const toastTimerRef = useRef(null);
+  const sessionFinalTranscriptRef = useRef("");
+  const activeSpeechLangRef = useRef("ar-SA");
+
+  const showToast = (message, type = "info", duration = 4500) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ message, type });
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+    }, duration);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
   useEffect(() => {
     referenceTextRef.current = referenceText;
   }, [referenceText]);
@@ -517,21 +537,24 @@ export default function Home() {
     }
   };
 
-  const startVoiceCapture = (explicitRefText) => {
+  const startVoiceCapture = (explicitRefText, explicitLang) => {
     if (!isLiveActiveRef.current) return;
 
     stopVoiceCapture();
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      setLiveSystemMessage("Web Speech API is not supported in this browser version. Please use Google Chrome, Microsoft Edge, or Safari.");
+      const unsupportedMsg = "Web Speech API is not supported in this browser version. Please use Google Chrome, Microsoft Edge, or Safari.";
+      setLiveSystemMessage(unsupportedMsg);
+      showToast(unsupportedMsg, "error");
       return;
     }
 
     const currentRef = (explicitRefText !== undefined ? explicitRefText : (referenceTextRef.current || referenceText || "")).trim();
     // Dynamic Arabic character check right at the exact moment of initialization
     const isArabic = /[\u0600-\u06FF]/.test(currentRef);
-    const targetLang = isArabic ? "ar-SA" : "en-US";
+    const targetLang = explicitLang || activeSpeechLangRef.current || (isArabic ? "ar-SA" : "en-US");
+    activeSpeechLangRef.current = targetLang;
 
     const recognition = new SpeechRecognition();
     recognition.continuous = true;
@@ -543,51 +566,61 @@ export default function Home() {
 
     recognition.onstart = () => {
       console.log(`[SpeechRecognition] onstart fired: actively listening with lang='${recognition.lang}'`);
-      setLiveSystemMessage(`Live Listening Active (${isArabic ? "Arabic: ar-SA" : "English: en-US"}). Speak clearly into mic...`);
+      setLiveSystemMessage(`Live Listening Active (${isArabic ? `Arabic: ${recognition.lang}` : `English: ${recognition.lang}`}). Speak clearly into mic...`);
     };
 
     const sentFinalIndices = new Set();
     const refWords = currentRef.split(/\s+/).filter(Boolean);
+    let lastEventFinal = "";
 
     recognition.onresult = (event) => {
       if (!isLiveActiveRef.current) return;
 
-      let accumulatedFinal = "";
-      let currentInterim = "";
+      let eventFinal = "";
+      let interimTranscript = "";
 
       for (let i = 0; i < event.results.length; ++i) {
         const item = event.results[i];
         const transcriptPart = item[0]?.transcript || "";
         if (item.isFinal) {
-          accumulatedFinal += transcriptPart + " ";
+          eventFinal += transcriptPart + " ";
           if (!sentFinalIndices.has(i)) {
             sentFinalIndices.add(i);
             const chunkToSend = transcriptPart.trim();
             if (chunkToSend && socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-              socketRef.current.send(JSON.stringify({ text: chunkToSend }));
+              try {
+                socketRef.current.send(JSON.stringify({ text: chunkToSend }));
+              } catch (e) {
+                console.warn("[SpeechRecognition] Socket send note:", e);
+              }
             }
           }
         } else {
-          currentInterim += transcriptPart;
+          interimTranscript += transcriptPart;
         }
       }
 
-      const fullLiveText = `${accumulatedFinal}${currentInterim}`.trim();
-      console.log(`[SpeechRecognition] onresult (lang: ${recognition.lang}): "${fullLiveText}"`);
+      lastEventFinal = eventFinal;
 
-      if (fullLiveText) {
-        // 1. Immediately push live transcript to UI state so words appear as user speaks
-        setLiveTranscript(fullLiveText);
+      // 1. Real-Time Combined Stream (Interim + Final)
+      const finalTranscript = (sessionFinalTranscriptRef.current + " " + eventFinal).trim();
+      const currentSpeechText = (finalTranscript + " " + interimTranscript).trim();
+      console.log(`[SpeechRecognition] onresult (lang: ${recognition.lang}): "${currentSpeechText}"`);
 
-        // 2. Real-time client-side word alignment with Arabic normalization (0ms latency chips)
+      if (currentSpeechText) {
+        // Immediately push live transcript to UI state so words appear as user speaks
+        setLiveTranscript(currentSpeechText);
+
+        // Real-time client-side word alignment with Arabic normalization (reveals instantly in green)
+        // Prevents word duplication by matching against the reference word index sequence
         const targetRefWords = refWords.length > 0 ? refWords : (referenceTextRef.current || "").trim().split(/\s+/).filter(Boolean);
-        const updatedStatus = computeLiveWordStatus(targetRefWords, fullLiveText, liveWordsStatusRef.current);
+        const updatedStatus = computeLiveWordStatus(targetRefWords, currentSpeechText, liveWordsStatusRef.current);
         setLiveWordsStatus(updatedStatus);
         liveWordsStatusRef.current = updatedStatus;
 
-        // 3. Dynamic score update
+        // Dynamic score update
         const recitedWords = updatedStatus.filter((item) => item.status !== "pending");
-        const correctWords = updatedStatus.filter((item) => item.status === "correct");
+        const correctWords = updatedStatus.filter((item) => item.status === "correct" || item.status === "revealed" || item.overridden);
         if (recitedWords.length > 0) {
           const rawAcc = Math.round((correctWords.length / recitedWords.length) * 100);
           const liveAcc = Math.max(0, rawAcc - (revealedWordsCountRef.current * 10));
@@ -599,21 +632,55 @@ export default function Home() {
     recognition.onerror = (err) => {
       console.warn(`[SpeechRecognition] onerror: ${err.error}`, err);
 
-      if (err.error === "not-allowed") {
-        setLiveSystemMessage("Microphone permission was denied. Please allow microphone access in your browser settings.");
+      let msg = "";
+      let toastType = "warning";
+
+      if (err.error === "not-allowed" || err.error === "service-not-allowed") {
+        msg = "Microphone access was denied. Please allow microphone permissions in browser settings.";
+        toastType = "error";
+      } else if (err.error === "audio-capture") {
+        msg = "Microphone hardware error. No sound capture device detected.";
+        toastType = "error";
+      } else if (err.error === "language-not-supported") {
+        let fallbackLang = "ar";
+        if (recognition.lang === "ar-SA") {
+          fallbackLang = "ar";
+        } else if (recognition.lang === "ar") {
+          fallbackLang = typeof navigator !== "undefined" && navigator.language ? navigator.language : "en-US";
+        } else {
+          fallbackLang = "en-US";
+        }
+        activeSpeechLangRef.current = fallbackLang;
+        msg = `Speech recognition language '${recognition.lang}' not supported on this device. Retrying with '${fallbackLang}'...`;
+        toastType = "warning";
+        setLiveSystemMessage(msg);
+        showToast(msg, toastType);
+
+        stopVoiceCapture();
+        if (isLiveActiveRef.current) {
+          setTimeout(() => {
+            if (isLiveActiveRef.current) {
+              startVoiceCapture(currentRef, fallbackLang);
+            }
+          }, 200);
+        }
         return;
-      }
-      if (err.error === "audio-capture") {
-        setLiveSystemMessage("Microphone hardware error. No sound capture device detected.");
-        return;
-      }
-      if (err.error === "no-speech") {
-        setLiveSystemMessage("Listening for recitation... Speak clearly into your microphone.");
+      } else if (err.error === "no-speech") {
+        msg = "Listening for recitation... Speak clearly into your microphone.";
+        toastType = "info";
       } else if (err.error === "network") {
-        setLiveSystemMessage("Speech network glitch. Reconnecting speech recognition in 1.5s...");
+        msg = "Speech network connection glitch. Reconnecting speech recognition...";
+        toastType = "warning";
+      } else if (err.error === "aborted") {
+        msg = "Microphone listening was interrupted. Reconnecting...";
+        toastType = "info";
       } else {
-        setLiveSystemMessage(`Microphone warning: ${err.error}`);
+        msg = `Microphone notice: ${err.error}`;
+        toastType = "warning";
       }
+
+      setLiveSystemMessage(msg);
+      showToast(msg, toastType);
 
       const recoverableErrors = ["network", "no-speech", "aborted"];
       if (recoverableErrors.includes(err.error) && isLiveActiveRef.current) {
@@ -625,7 +692,7 @@ export default function Home() {
 
           setTimeout(() => {
             if (isLiveActiveRef.current) {
-              startVoiceCapture(currentRef);
+              startVoiceCapture(currentRef, activeSpeechLangRef.current);
             }
             isRestartingRef.current = false;
           }, retryDelay);
@@ -635,12 +702,25 @@ export default function Home() {
 
     recognition.onend = () => {
       console.log(`[SpeechRecognition] onend fired (lang: ${recognition.lang}, active: ${isLiveActiveRef.current})`);
+      if (lastEventFinal) {
+        sessionFinalTranscriptRef.current = (sessionFinalTranscriptRef.current + " " + lastEventFinal).trim();
+        lastEventFinal = "";
+      }
       if (isLiveActiveRef.current && !isRestartingRef.current) {
         try {
           recognition.start();
           console.log(`[SpeechRecognition] Auto-restarted listening with lang='${recognition.lang}'`);
         } catch (e) {
           console.warn("[SpeechRecognition] Auto-restart note:", e);
+          setTimeout(() => {
+            if (isLiveActiveRef.current) {
+              try {
+                recognition.start();
+              } catch (err) {
+                startVoiceCapture(currentRef, activeSpeechLangRef.current);
+              }
+            }
+          }, 250);
         }
       }
     };
@@ -652,7 +732,19 @@ export default function Home() {
       console.log(`[SpeechRecognition] recognition.start() successfully invoked with lang='${recognition.lang}'`);
     } catch (e) {
       console.error("[SpeechRecognition] Failed invoking recognition.start():", e);
-      setLiveSystemMessage(`Could not start microphone recognition: ${e.message || e}`);
+      if (targetLang === "ar-SA") {
+        console.warn("[SpeechRecognition] Immediate start failure with 'ar-SA', falling back to 'ar'...");
+        activeSpeechLangRef.current = "ar";
+        setTimeout(() => {
+          if (isLiveActiveRef.current) {
+            startVoiceCapture(currentRef, "ar");
+          }
+        }, 150);
+        return;
+      }
+      const startErrMsg = `Could not start microphone recognition: ${e.message || e}`;
+      setLiveSystemMessage(startErrMsg);
+      showToast(startErrMsg, "error");
     }
   };
 
@@ -670,6 +762,8 @@ export default function Home() {
       }
       setIsLiveActive(false);
       isLiveActiveRef.current = false;
+      sessionFinalTranscriptRef.current = "";
+      setToast(null);
       stopVoiceCapture();
       if (liveStreamRef.current) {
         liveStreamRef.current.getTracks().forEach((track) => track.stop());
@@ -689,6 +783,10 @@ export default function Home() {
       setIsLiveActive(true);
       isLiveActiveRef.current = true;
       setIsTextHidden(true);
+      sessionFinalTranscriptRef.current = "";
+      const isArabic = /[\u0600-\u06FF]/.test(referenceText);
+      activeSpeechLangRef.current = isArabic ? "ar-SA" : "en-US";
+      setToast(null);
       setLiveTranscript("");
       setLiveIndex(0);
       setLiveSessionScore(100);
@@ -707,8 +805,8 @@ export default function Home() {
       setLiveWordsStatus(initialWords);
       liveWordsStatusRef.current = initialWords;
 
-      // 3. Immediately start speech recognition with current referenceText
-      startVoiceCapture(referenceText);
+      // 3. Immediately start speech recognition with current referenceText and target language
+      startVoiceCapture(referenceText, activeSpeechLangRef.current);
 
       // Connect live audio stream for real-time visualizer
       if (navigator.mediaDevices?.getUserMedia) {
@@ -797,7 +895,19 @@ export default function Home() {
             const incomingWordsStatus = response.words_status || [];
             const incomingIdx = response.current_word_idx || 0;
 
-            setLiveWordsStatus(incomingWordsStatus);
+            // Merge incoming status with local client status: do NOT un-reveal words already matched in real-time
+            setLiveWordsStatus((prev) => {
+              const currentList = prev.length > 0 ? prev : (liveWordsStatusRef.current || []);
+              const merged = incomingWordsStatus.map((item, idx) => {
+                const local = currentList[idx];
+                if (local && (local.status === "correct" || local.status === "revealed" || local.overridden)) {
+                  return local;
+                }
+                return item;
+              });
+              liveWordsStatusRef.current = merged;
+              return merged;
+            });
             setLiveIndex(incomingIdx);
 
             if (response.session_score !== undefined) {
@@ -818,17 +928,11 @@ export default function Home() {
       };
 
       ws.onerror = (err) => {
-        console.error("Live Stream Node Socket Exception:", err);
-        setLiveSystemMessage("Stream handshake failed. Check backend port logs.");
-        setIsLiveActive(false);
-        isLiveActiveRef.current = false;
+        console.warn("[LiveAssistant] Live Stream WebSocket notice (continuing in client live mode):", err);
       };
 
       ws.onclose = () => {
-        setIsLiveActive(false);
-        isLiveActiveRef.current = false;
-        stopVoiceCapture();
-        setLiveSystemMessage("Connection closed safely.");
+        console.log("[LiveAssistant] WebSocket connection closed.");
       };
     }
   };
@@ -940,6 +1044,41 @@ export default function Home() {
         }`}
       style={{ fontFamily: "'Geist', 'Inter', system-ui, sans-serif" }}
     >
+      {/* ── DIAGNOSTIC / ERROR TOAST ──────────────────────────── */}
+      {toast && (
+        <div
+          role="alert"
+          className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-sm sm:max-w-md w-[92%] sm:w-auto px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold shadow-2xl backdrop-blur-2xl border transition-all animate-in fade-in slide-in-from-top-3 flex items-center justify-between gap-3 pointer-events-auto ${
+            toast.type === "error"
+              ? isDarkMode
+                ? "bg-rose-950/95 border-rose-500/50 text-rose-200 shadow-rose-950/50"
+                : "bg-rose-50 border-rose-300 text-rose-800 shadow-rose-200/50"
+              : toast.type === "warning"
+                ? isDarkMode
+                  ? "bg-amber-950/95 border-amber-500/50 text-amber-200 shadow-amber-950/50"
+                  : "bg-amber-50 border-amber-300 text-amber-800 shadow-amber-200/50"
+                : isDarkMode
+                  ? "bg-[#2C1A2E]/95 border-[#E04D75]/40 text-[#FCE7EC] shadow-black/50"
+                  : "bg-white/95 border-[#F3BDCB] text-[#2C1A2E] shadow-pink-100"
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="text-base shrink-0">
+              {toast.type === "error" ? "🚫" : toast.type === "warning" ? "⚠️" : "🎙️"}
+            </span>
+            <span className="leading-snug">{toast.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="p-1 rounded-lg hover:opacity-70 text-xs font-bold shrink-0 transition-opacity"
+            aria-label="Dismiss alert"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* ── AMBIENT BACKGROUND ORBS ─────────────────────────────── */}
       {isDarkMode && (
         <div className="ambient-bg">
