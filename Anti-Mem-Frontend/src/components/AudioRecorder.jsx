@@ -189,7 +189,21 @@ export default function AudioRecorder({
         }
       });
 
-      mediaRecorderRef.current = new MediaRecorder(stream);
+      let mimeType = '';
+      if (typeof MediaRecorder !== 'undefined') {
+        if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+          mimeType = 'audio/webm;codecs=opus';
+        } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+          mimeType = 'audio/mp4'; // Essential for iOS Safari
+        } else if (MediaRecorder.isTypeSupported('audio/webm')) {
+          mimeType = 'audio/webm';
+        } else if (MediaRecorder.isTypeSupported('audio/aac')) {
+          mimeType = 'audio/aac';
+        }
+      }
+
+      const recorderOptions = mimeType ? { mimeType } : undefined;
+      mediaRecorderRef.current = recorderOptions ? new MediaRecorder(stream, recorderOptions) : new MediaRecorder(stream);
 
       mediaRecorderRef.current.ondataavailable = (event) => {
         if (event.data && event.data.size > 0) {
@@ -236,7 +250,8 @@ export default function AudioRecorder({
       setTotalDuration(finalDuration);
 
       mediaRecorderRef.current.onstop = () => {
-        const compiledBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+        const finalMime = mediaRecorderRef.current?.mimeType || (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : 'audio/webm');
+        const compiledBlob = new Blob(audioChunksRef.current, { type: finalMime });
         const generatedUrl = URL.createObjectURL(compiledBlob);
         setAudioBlob(compiledBlob);
         setAudioUrl(generatedUrl);
@@ -495,8 +510,8 @@ export default function AudioRecorder({
             <button
               type="button"
               onClick={startRecording}
-              disabled={isLoading || !!audioUrl}
-              className={`w-16 h-16 rounded-full flex items-center justify-center shadow-lg transition-all transform hover:scale-105 active:scale-95 duration-300 ${(audioUrl || disabled)
+              disabled={Boolean(isLoading || !!audioUrl || disabled)}
+              className={`w-16 h-16 rounded-full flex items-center justify-center shadow-lg transition-all transform hover:scale-105 active:scale-95 duration-300 cursor-pointer pointer-events-auto relative z-20 touch-manipulation ${(audioUrl || disabled)
                   ? isDarkMode
                     ? "bg-[#2C1A2E] text-[#5A3E5C] cursor-not-allowed shadow-none border border-[#3D2640]"
                     : "bg-[#F9E0E7] text-[#7A526A] cursor-not-allowed shadow-none border border-[#F3BDCB]"

@@ -43,8 +43,8 @@ export default function useVerifyRecitation() {
 
     const formData = new FormData();
     formData.append("reference_text", referenceText);
-    formData.append("mode", mode);
-    formData.append("file", audioBlob, "recitation.webm");
+    const ext = audioBlob.type?.includes("mp4") ? "mp4" : audioBlob.type?.includes("aac") ? "aac" : "webm";
+    formData.append("file", audioBlob, `recitation.${ext}`);
 
     try {
       const response = await axios.post(
